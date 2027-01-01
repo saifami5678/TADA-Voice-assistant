@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <!-- The browser itself refuses any connection to another site. This is what makes "no outside help" a fact and not a promise. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <title>Tada</title>
+    <meta name="description" content="A voice assistant that listens, thinks and speaks on your own device. No internet, no account, no API key." />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffc21a" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#232a66" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Tada" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>Tada runs on your device with JavaScript. Please turn it on for this page.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
