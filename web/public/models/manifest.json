@@ -1,0 +1,230 @@
+{
+ "version": "59238abd48ea",
+ "groups": [
+  {
+   "id": "ears",
+   "files": [
+    {
+     "name": "vad.onnx",
+     "bytes": 2327524,
+     "sha256": "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3",
+     "parts": [
+      {
+       "path": "ears/vad.onnx.00.bin",
+       "bytes": 2327524,
+       "sha256": "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3"
+      }
+     ]
+    },
+    {
+     "name": "ears.json",
+     "bytes": 238031,
+     "sha256": "b4d136e7ba1ccc5fc9e989baced13ae34ef1627b4c69d07d8145c2e8983a5ed7",
+     "parts": [
+      {
+       "path": "ears/ears.json.00.bin",
+       "bytes": 238031,
+       "sha256": "b4d136e7ba1ccc5fc9e989baced13ae34ef1627b4c69d07d8145c2e8983a5ed7"
+      }
+     ]
+    },
+    {
+     "name": "sensevoice.onnx",
+     "bytes": 239233841,
+     "sha256": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
+     "parts": [
+      {
+       "path": "ears/sensevoice.onnx.00.bin",
+       "bytes": 41943040,
+       "sha256": "3e82c1b7064da79cc6038fa27dd06a946575649853e9d8b43c378444604ad6c5"
+      },
+      {
+       "path": "ears/sensevoice.onnx.01.bin",
+       "bytes": 41943040,
+       "sha256": "f6ac89151eefbdf2baf60dd87c2838458180154e3958815ef7c8be14f1553b4d"
+      },
+      {
+       "path": "ears/sensevoice.onnx.02.bin",
+       "bytes": 41943040,
+       "sha256": "cdcb00d44ed49fb6827ff7c5e620279ae3f29253f38e757e80df584b6644a43e"
+      },
+      {
+       "path": "ears/sensevoice.onnx.03.bin",
+       "bytes": 41943040,
+       "sha256": "1a4a9c25cef2dc2f736e72685f749970f996ff3a84ebbdb3331e4b8470f590e7"
+      },
+      {
+       "path": "ears/sensevoice.onnx.04.bin",
+       "bytes": 41943040,
+       "sha256": "0398611a5849d61d06705c04bfc3d1eabd5c6f66611e9e9b565794912a3b5af4"
+      },
+      {
+       "path": "ears/sensevoice.onnx.05.bin",
+       "bytes": 29518641,
+       "sha256": "cbbdff230a4096621baf294534a3cf1eaf20621e17e9e1e075638419bc8c4e88"
+      }
+     ]
+    }
+   ],
+   "bytes": 241799396
+  },
+  {
+   "id": "voice",
+   "files": [
+    {
+     "name": "voice.json",
+     "bytes": 97,
+     "sha256": "930264df83755166df1d125b50a91034875ef1d24a92d2e2b695ec17f385bd8f",
+     "parts": [
+      {
+       "path": "voice/voice.json.00.bin",
+       "bytes": 97,
+       "sha256": "930264df83755166df1d125b50a91034875ef1d24a92d2e2b695ec17f385bd8f"
+      }
+     ]
+    },
+    {
+     "name": "styles.f32",
+     "bytes": 517120,
+     "sha256": "7acf4f9e7d15ec8ddaf71fd0d480a21d53770e6bbae6942f249cbf0390c59f5b",
+     "parts": [
+      {
+       "path": "voice/styles.f32.00.bin",
+       "bytes": 517120,
+       "sha256": "7acf4f9e7d15ec8ddaf71fd0d480a21d53770e6bbae6942f249cbf0390c59f5b"
+      }
+     ]
+    },
+    {
+     "name": "indexer.i32",
+     "bytes": 262144,
+     "sha256": "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30",
+     "parts": [
+      {
+       "path": "voice/indexer.i32.00.bin",
+       "bytes": 262144,
+       "sha256": "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30"
+      }
+     ]
+    },
+    {
+     "name": "duration_predictor.onnx",
+     "bytes": 3700147,
+     "sha256": "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db",
+     "parts": [
+      {
+       "path": "voice/duration_predictor.onnx.00.bin",
+       "bytes": 3700147,
+       "sha256": "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db"
+      }
+     ]
+    },
+    {
+     "name": "text_encoder.onnx",
+     "bytes": 36416150,
+     "sha256": "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff",
+     "parts": [
+      {
+       "path": "voice/text_encoder.onnx.00.bin",
+       "bytes": 36416150,
+       "sha256": "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff"
+      }
+     ]
+    },
+    {
+     "name": "vector_estimator.onnx",
+     "bytes": 78400833,
+     "sha256": "20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd",
+     "parts": [
+      {
+       "path": "voice/vector_estimator.onnx.00.bin",
+       "bytes": 41943040,
+       "sha256": "d44469effba37c2178ee3be7b4f8334c944dfdf0fad7e87502714be19fc69b06"
+      },
+      {
+       "path": "voice/vector_estimator.onnx.01.bin",
+       "bytes": 36457793,
+       "sha256": "2be1c327c02da3200271ade1ef3e7eef4d4349852eb280de3481e92dc86a9a7c"
+      }
+     ]
+    },
+    {
+     "name": "vocoder.onnx",
+     "bytes": 25991073,
+     "sha256": "e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152",
+     "parts": [
+      {
+       "path": "voice/vocoder.onnx.00.bin",
+       "bytes": 25991073,
+       "sha256": "e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152"
+      }
+     ]
+    }
+   ],
+   "bytes": 145287564
+  },
+  {
+   "id": "brain",
+   "files": [
+    {
+     "name": "qwen3-0.6b-q4_k_m.gguf",
+     "bytes": 396705472,
+     "sha256": "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a",
+     "parts": [
+      {
+       "path": "brain/qwen3-0.6b-q4_k_m.gguf.00.bin",
+       "bytes": 41943040,
+       "sha256": "0e79cbaadca8d660a5a18b4c7cf701bd218daef7fd7587902533ab4c402a7067"
+      },
+      {
+       "path": "brain/qwen3-0.6b-q4_k_m.gguf.01.bin",
+       "bytes": 41943040,
+       "sha256": "176faf5e1138f43d0831e8cc69c1de2cf9ae41afec6ea6f043ba788b946194d0"
+      },
+      {
+       "path": "brain/qwen3-0.6b-q4_k_m.gguf.02.bin",
+       "bytes": 41943040,
+       "sha256": "89cf0eb725928f20a3a2dd4bf32453d55195576546c58375ffc43e42e533bb6d"
+      },
+      {
+       "path": "brain/qwen3-0.6b-q4_k_m.gguf.03.bin",
+       "bytes": 41943040,
+       "sha256": "be46aeabb42930805dc06b0b1d7e3680107c9aa53923100fa1c3219d4ccde0e4"
+      },
+      {
+       "path": "brain/qwen3-0.6b-q4_k_m.gguf.04.bin",
+       "bytes": 41943040,
+       "sha256": "b9839c916f8fda342b654d8c28086dae280a9a36e8682c6837897635c49b7343"
+      },
+      {
+       "path": "brain/qwen3-0.6b-q4_k_m.gguf.05.bin",
+       "bytes": 41943040,
+       "sha256": "8462b35d390018bab44e0c2d3915513aa73918ff234d96a8450a283d3ca1238a"
+      },
+      {
+       "path": "brain/qwen3-0.6b-q4_k_m.gguf.06.bin",
+       "bytes": 41943040,
+       "sha256": "052904d12af76aa51a1b8debb687db469d55d8ee0511fd228b1b04138a8a8b5a"
+      },
+      {
+       "path": "brain/qwen3-0.6b-q4_k_m.gguf.07.bin",
+       "bytes": 41943040,
+       "sha256": "73edbbb6334d3148b1c76ed5fa32abca50468c1bedf9d80b9ac3b11169d25346"
+      },
+      {
+       "path": "brain/qwen3-0.6b-q4_k_m.gguf.08.bin",
+       "bytes": 41943040,
+       "sha256": "c9f3c7d220fc15f0e9ffcd4b6dd66f57a5df5b873a035384c4ed818c6f0a6fa0"
+      },
+      {
+       "path": "brain/qwen3-0.6b-q4_k_m.gguf.09.bin",
+       "bytes": 19218112,
+       "sha256": "5e8accf197b61af34d829d495a4ae15a35d9eaaa0ad184de31edac12d814bdaf"
+      }
+     ]
+    }
+   ],
+   "bytes": 396705472
+  }
+ ]
+}
