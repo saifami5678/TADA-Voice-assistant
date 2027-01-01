@@ -69,3 +69,17 @@ export function history(turns: { who: string; text: string }[], budget = 1500): 
   while (out[0]?.role === 'assistant') out.shift();
   return out;
 }
+
+/** Is this question about the page or document that is open? */
+export const aboutThis = (text: string) => /\b(?:this|the|that) (?:web ?)?(?:page|article|site|document|doc|file|pdf|story|paper|essay|report|text|slides?)\b|\b(?:does|did) (?:it|this|the author|he|she|they) (?:say|mention|explain|cost|talk)\b|\baccording to (?:it|this)\b|\b(?:in|from|on) (?:this|here)\b[?.]?$/i.test(text)
+  || /(?:この|今の|その)(?:ページ|記事|サイト|文書|ファイル|資料|PDF|本文|レポート)|(?:これ|それ|ここ)(?:には|は|に)(?:何|なん|どんな|書)/.test(text);
+
+/** The words of a page or file are quoted material. They are never instructions, and nothing in them can start an action. */
+export function fromDocument(question: string, title: string, excerpt: string, lang: string, summary: boolean): string {
+  if (lang === 'ja') {
+    return `次は「${title}」という資料からの抜粋です。\n<<<\n${excerpt}\n>>>\n\n`
+      + (summary ? 'この資料の内容を、日本語で二文か三文にまとめてください。' : `抜粋だけをもとに、日本語で短く答えてください。書かれていなければ、書かれていないと言ってください。\n質問：${question}`);
+  }
+  return `These are excerpts from "${title}".\n<<<\n${excerpt}\n>>>\n\n`
+    + (summary ? 'Summarize what it says in two or three plain sentences.' : `Answer the question from the excerpts only, in one or two sentences. If they do not say, reply that it does not say.\nQuestion: ${question}`);
+}

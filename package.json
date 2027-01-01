@@ -1,6 +1,6 @@
 {
   "name": "tada-voice-assistant",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "TADA, a voice assistant that listens, thinks and speaks entirely on your own device. No API keys, no servers.",
   "author": "saifami5678",
@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:e2e": "node tests/e2e/run.mjs",
     "test:desktop": "node tests/e2e/desktop.mjs",
+    "test:link": "node tests/e2e/link.mjs",
     "verify-models": "node tools/verify-models.mjs",
     "desktop": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --publish never",
@@ -20,6 +21,7 @@
     "dist:linux": "npm run build && electron-builder --linux --publish never"
   },
   "devDependencies": {
+    "@fontsource-variable/saira": "^6.0.2",
     "@fontsource/andika": "6.0.2",
     "@preact/preset-vite": "2.10.6",
     "@preact/signals": "2.12.0",
@@ -29,6 +31,7 @@
     "electron": "45.8.3",
     "electron-builder": "26.18.0",
     "onnxruntime-web": "1.31.1",
+    "pdfjs-dist": "^6.5.438",
     "playwright-core": "1.66.1",
     "preact": "11.3.0",
     "typescript": "7.1.2",
@@ -48,7 +51,8 @@
       "buildResources": "desktop"
     },
     "files": [
-      "desktop/main.cjs",
+      "desktop/*.cjs",
+      "desktop/page-agent.js",
       "desktop/icon.png",
       "package.json"
     ],

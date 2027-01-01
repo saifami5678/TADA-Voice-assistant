@@ -1,12 +1,14 @@
 /**
  * Tada for Windows, macOS and Linux. Everything it needs is inside the app, and
- * this file makes sure it stays that way: any request that is not for a file in
- * the app itself is refused before it leaves the program.
+ * this file makes sure it stays that way: Tada's own page cannot reach the
+ * internet at all. Only the separate browser view can (see hands.cjs), and only
+ * once the person asks for a web page.
  */
 const { app, BrowserWindow, Menu, net, protocol, session, shell, systemPreferences } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const hands = require('./hands.cjs');
 
 const ROOT = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(__dirname, '..', 'dist');
 const HOME = 'app://tada/index.html';
@@ -17,10 +19,9 @@ const TYPES = {
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } }]);
 
-// Chromium has errands of its own (spelling dictionaries, component updates). With
-// these, no name on the internet can even be looked up from inside the app.
-app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND');
-app.commandLine.appendSwitch('no-proxy-server');
+// Chromium has errands of its own (spelling dictionaries, component updates). They
+// are switched off here, and NOWHERE below catches whatever is left.
+const NOWHERE = { mode: 'fixed_servers', proxyRules: 'http=127.0.0.1:9;https=127.0.0.1:9;socks=127.0.0.1:9', proxyBypassRules: '<-loopback>' };
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-domain-reliability');
@@ -44,9 +45,9 @@ async function serve(request) {
 
 function open() {
   win = new BrowserWindow({
-    width: 1180, height: 780, minWidth: 380, minHeight: 560, backgroundColor: '#ffc21a', title: 'Tada', autoHideMenuBar: true,
+    width: 1320, height: 840, minWidth: 380, minHeight: 560, backgroundColor: '#07202a', title: 'Tada', autoHideMenuBar: true,
     icon: path.join(__dirname, 'icon.png'),
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false },
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false, preload: path.join(__dirname, 'preload.cjs') },
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('app://tada/')) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, width: 760, height: 760 } };
@@ -54,6 +55,7 @@ function open() {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://tada/')) e.preventDefault(); });
+  hands.attach(win);
   win.on('closed', () => { win = undefined; });
   void win.loadURL(HOME);
 }
@@ -61,6 +63,9 @@ function open() {
 app.whenReady().then(async () => {
   protocol.handle('app', serve);
   const s = session.defaultSession;
+  await app.setProxy(NOWHERE);
+  await s.setProxy(NOWHERE);
+  hands.start();
   s.setSpellCheckerEnabled(false);
   s.setSpellCheckerDictionaryDownloadURL('app://tada/none/');
   s.webRequest.onBeforeRequest((d, done) => done({ cancel: !/^(app|blob|data|devtools|file|chrome-extension):/.test(d.url) }));

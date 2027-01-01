@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { brainInfo, problem, ready, set, settings, type Settings } from '../app/state';
+import { brainInfo, problem, ready, set, settings, type Power, type Settings } from '../app/state';
+import { desktop, page } from '../hands/reach';
 import { tada } from '../app/tada';
 import { keepCustomBrain, looksLikeModel, removeCustomBrain } from '../app/custom-brain';
 import { isDesktop, removeAll } from '../lib/store';
@@ -18,8 +19,9 @@ export function SettingsDialog({ open, onClose, onInstall }: { open: boolean; on
   const pick = useRef<HTMLInputElement>(null);
   const [note, setNote] = useState('');
   const [sure, setSure] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const s = settings.value;
-  useEffect(() => { if (open) ref.current?.showModal(); else ref.current?.close(); setSure(false); setNote(''); }, [open]);
+  useEffect(() => { if (open) ref.current?.showModal(); else ref.current?.close(); setSure(false); setForgot(false); setNote(''); }, [open]);
 
   const own = async (f?: File) => {
     if (!f) return;
@@ -42,6 +44,13 @@ export function SettingsDialog({ open, onClose, onInstall }: { open: boolean; on
         <label>{t('appLanguage')}<select value={s.ui} onChange={(e) => set('ui', e.currentTarget.value as 'en')}><option value="en">English</option><option value="ja">日本語</option></select></label>
 
         {onInstall && <button class="primary" onClick={onInstall}>{t('installApp')}</button>}
+
+        <h3>{t('sMay')}</h3>
+        <p class="hint">{t('sMayHint')}</p>
+        {(['web', 'apps', 'files'] as Power[]).filter((k) => k !== 'apps' || desktop).map((k) => (
+          <label key={k}>{t(`may_${k}`)}<select value={s.may[k]} onChange={(e) => set('may', { ...s.may, [k]: e.currentTarget.value as 'ask' })}><option value="ask">{t('mAsk')}</option><option value="yes">{t('mYes')}</option><option value="no">{t('mNo')}</option></select></label>
+        ))}
+        {desktop && <div class="actions"><button onClick={() => void desktop!.do('browser.forget').then(() => { page.value = null; setForgot(true); })}>{t('forgetWeb')}</button>{forgot && <span class="hint" role="status">{t('forgotten')}</span>}</div>}
 
         <h3>{t('sVoice')}</h3>
         <div class="row"><VoicePicker /><SpeedPicker />
@@ -71,6 +80,7 @@ export function SettingsDialog({ open, onClose, onInstall }: { open: boolean; on
 
         <h3>{t('sDevice')}</h3>
         {brainInfo.value && <p>{brainInfo.value.name} {t('runsOn')} {brainInfo.value.gpu ? t('gpu') : t('cpu')}</p>}
+        <Check k="calm">{t('calm')}</Check>
         <Check k="gpu" hint={t('restartNeeded')}>{t('useGpu')}</Check>
         <div class="field"><span>{t('ownBrain')}</span><small>{t('ownBrainHint')}</small>
           <div class="actions">

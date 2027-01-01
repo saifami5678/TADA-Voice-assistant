@@ -1,13 +1,13 @@
 {
   "name": "Tada",
   "short_name": "Tada",
-  "description": "A voice assistant that listens, thinks and speaks on your own device.",
+  "description": "Talk with an AI that lives on your own device, and work together on web pages, files and apps.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ffc21a",
-  "theme_color": "#ffc21a",
+  "background_color": "#07202a",
+  "theme_color": "#07202a",
   "categories": ["productivity", "utilities"],
   "icons": [
     { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any" },

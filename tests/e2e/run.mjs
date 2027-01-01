@@ -7,29 +7,17 @@
  *   npm run build && npm run test:e2e
  */
 import { chromium } from 'playwright-core';
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { extname, join, normalize, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
+import { serve } from './serve.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
-const dist = join(root, 'dist');
 const out = join(root, 'tests/e2e/out');
 mkdirSync(out, { recursive: true });
-const SUB = '/tada-voice-assistant/';
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' };
-const sockets = new Set();
-const server = createServer((q, s) => {
-  const path = decodeURIComponent(new URL(q.url, 'http://x').pathname);
-  const f = join(dist, normalize(path.slice(SUB.length) || 'index.html'));
-  if (!path.startsWith(SUB) || !f.startsWith(dist) || !existsSync(f) || statSync(f).isDirectory()) { s.writeHead(404).end(); return; }
-  s.writeHead(200, { 'Content-Type': types[extname(f)] ?? 'application/octet-stream', 'Content-Length': statSync(f).size });
-  createReadStream(f).pipe(s);
-});
-server.on('connection', (c) => { sockets.add(c); c.on('close', () => sockets.delete(c)); });
-const port = await new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
-const url = `http://127.0.0.1:${port}${SUB}`;
+const app = await serve();
+const { url } = app;
 
 /** before seconds of quiet, the recording, then a minute of quiet. */
 function microphone(name, before = 2.5, after = 90) {
@@ -68,7 +56,7 @@ async function open(mic, options = {}) {
     executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', viewport: { width: 1280, height: 800 }, permissions: ['microphone'], acceptDownloads: true, ...options,
     args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(mic ? [`--use-file-for-fake-audio-capture=${mic}%noloop`] : [])],
   });
-  ctx.on('request', (r) => { const u = new URL(r.url()); if (/^(http|ws)/.test(u.protocol) && u.host !== `127.0.0.1:${port}`) foreign.add(u.href); });
+  ctx.on('request', (r) => { const u = new URL(r.url()); if (/^(http|ws)/.test(u.protocol) && u.host !== app.host) foreign.add(u.href); });
   if (!mic) await ctx.addInitScript(standIn);
   const page = ctx.pages()[0] ?? await ctx.newPage();
   page.on('pageerror', (e) => { console.log('   page error:', e.message); failures.push(`page error: ${e.message}`); });
@@ -83,13 +71,15 @@ async function step(name, run) {
   try { const note = await run(); console.log(`✓ ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)${note ? `\n     ${String(note).replaceAll('\n', '\n     ')}` : ''}`); }
   catch (e) { console.log(`✗ ${name}\n     ${e.message.split('\n').slice(0, 6).join('\n     ')}`); failures.push(name); }
 }
-const mind = (p) => p.locator('.mic:not([disabled])').waitFor({ timeout: 120000 }).then(() => p.waitForFunction(() => !document.querySelector('.setup') && !!document.querySelector('.ideas, .turn'), null, { timeout: 240000 }));
+const mind = (p) => p.locator('.talk[data-ready="true"]').waitFor({ timeout: 240000 });
+const count = async (p) => Number(await p.locator('.talk').getAttribute('data-count'));
+const plain = (l) => l.evaluate((e) => { const c = e.cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent.trim(); });
+/** The n-th answer, once it is finished. */
 const answer = async (p, n = 1, timeout = 90000) => {
-  await p.waitForFunction((k) => { const x = [...document.querySelectorAll('.turn.tada.latest')]; return document.querySelectorAll('.turn.tada').length >= k && x.at(-1)?.querySelector('footer'); }, n, { timeout });
-  const clean = (l) => l.evaluate((e) => { const c = e.cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent; });
-  return { you: await clean(p.locator('.turn.you p').last()), tada: await clean(p.locator('.turn.tada p').last()) };
+  await p.waitForFunction((k) => { const e = document.querySelector('.talk'); return Number(e.dataset.count) >= k && e.dataset.busy === 'false'; }, n, { timeout });
+  return { you: await plain(p.locator('.side.you .line')), tada: await plain(p.locator('.side.tada .line')) };
 };
-const type = async (p, text, n) => { await p.locator('.composer input').fill(text); await p.keyboard.press('Enter'); return answer(p, n); };
+const type = async (p, text, n) => { await p.locator('.dock input').fill(text); await p.keyboard.press('Enter'); return answer(p, n); };
 
 let s = await open(microphone('sum-en.wav'));
 await step('first visit: asks before copying anything', async () => {
@@ -118,8 +108,7 @@ await step('hears a spoken sum and answers out loud', async () => {
 await s.ctx.close();
 
 // From here on the web server does not exist.
-for (const c of sockets) c.destroy();
-await new Promise((r) => server.close(r));
+await app.off();
 console.log('— server switched off —');
 
 s = await open(null);
@@ -142,7 +131,7 @@ await step('hears a real question, looks it up, thinks and speaks', async () => 
 });
 await step('typed questions', async () => {
   const lines = [];
-  let n = await s.page.locator('.turn.tada').count();
+  let n = await count(s.page);
   for (const [q, want] of [['Remember that my locker number is 12', /your locker number is 12/], ['What is my locker number?', /12/], ['Set a tea timer for 3 minutes', /Tea timer set for 3 minutes/], ['Who painted the Mona Lisa?', /Leonardo|Vinci/], ["What's the weather like today?", /can't check/], ['Add milk and eggs to my shopping list', /Added milk and eggs/], ['富士山について教えて', /富士山|山/]]) {
     const a = await type(s.page, q, ++n);
     lines.push(`${q}  →  ${a.tada}`);
@@ -166,6 +155,36 @@ await step('reads text aloud to a file, then writes that file out again', async 
   await s.page.screenshot({ path: join(out, '09-transcribe.png') });
   assert.match(got, /library opens at (nine|9) tomorrow morning.*bring your student card/i);
   return `wrote: ${got}`;
+});
+await step('keeps earlier conversations, and finds them again', async () => {
+  await s.page.locator('.inside .new').click();
+  await s.page.locator('.ideas').waitFor();
+  await type(s.page, "What's 9 times 9?", 1);
+  await s.page.keyboard.press('Escape'); await s.page.waitForTimeout(900);
+  await s.page.reload(); await mind(s.page);
+  await s.page.locator('div.thread', { hasText: 'sky' }).locator('button').first().click();
+  assert.match(await plain(s.page.locator('.side.you .line')), /富士山/);
+  await s.page.getByRole('button', { name: 'Whole conversation' }).click();
+  assert.ok(await s.page.locator('.transcript .turn').count() > 10);
+  await s.page.screenshot({ path: join(out, '07b-whole.png') });
+  await s.page.getByRole('button', { name: 'Face to face' }).click();
+});
+await step('reads a file it is given, and answers from it', async () => {
+  const essay = join(mkdtempSync(join(tmpdir(), 'tada-')), 'Lighthouse notes.txt');
+  writeFileSync(essay, 'The harbour lighthouse was built in 1871 by the engineer Anna Lindqvist. It stands 34 metres tall.\n\nIn 1968 the lamp became electric and the last keeper, Tomas Berg, moved to the town.\n');
+  await s.page.getByRole('button', { name: 'Work together' }).click();
+  await s.page.getByRole('tab', { name: 'Files' }).click();
+  await s.page.locator('.work input[type=file]').setInputFiles(essay);
+  await s.page.locator('.paper').waitFor();
+  const a = await type(s.page, 'who built the lighthouse according to this document?', await count(s.page) + 1);
+  assert.match(a.tada, /Lindqvist/);
+  await s.page.screenshot({ path: join(out, '07c-document.png') });
+  const b = await type(s.page, 'click the first link', await count(s.page) + 1);
+  assert.match(b.tada, /May I/);
+  const c = await type(s.page, 'yes', await count(s.page) + 1);
+  assert.match(c.tada, /Tada Link/);
+  await s.page.locator('.tabs .icon').click();
+  return `${a.tada}\n${c.tada}`;
 });
 await step('lists and settings', async () => {
   await s.page.getByRole('button', { name: 'Lists', exact: true }).click();
@@ -204,8 +223,10 @@ await step('can be interrupted while speaking', async () => {
   await status(s.page, 'Speaking');
   await s.page.waitForTimeout(1500);
   await speak(s.page, 'stop-en.wav');
-  await s.page.waitForFunction(() => /It's \d/.test(document.querySelector('.turn.tada.latest')?.textContent ?? ''), null, { timeout: 30000 });
-  return (await s.page.locator('.turn.you p').allInnerTexts()).join('  |  ');
+  await s.page.waitForFunction(() => /It.s \d/.test(document.querySelector('.side.tada .line')?.textContent.replace(/\s+/g, ' ') ?? '') || Number(document.querySelector('.talk').dataset.count) > 1, null, { timeout: 30000 });
+  const a = await answer(s.page, 2);
+  assert.match(a.tada, /It's \d/);
+  return a.you;
 });
 await step('answers only to its name when asked to', async () => {
   await remember(s.page, { wake: true });
@@ -213,7 +234,7 @@ await step('answers only to its name when asked to', async () => {
   await s.page.waitForTimeout(800);
   await speak(s.page, 'nocall-en.wav');
   await s.page.waitForTimeout(4000);
-  assert.equal(await s.page.locator('.turn').count(), 0);
+  assert.equal(await count(s.page), 0);
   await speak(s.page, 'call-en.wav');
   const a = await answer(s.page);
   assert.match(a.tada, /It's \d/);

@@ -1,12 +1,8 @@
 import { render } from 'preact';
+import '@fontsource-variable/saira/wdth.css';
 import '@fontsource/andika/latin-400.css';
-import '@fontsource/andika/latin-700.css';
 import '@fontsource/andika/latin-ext-400.css';
-import '@fontsource/andika/latin-ext-700.css';
 import '@fontsource/andika/extra-400.css';
-import '@fontsource/andika/extra-700.css';
-import '@fontsource/andika/vietnamese-400.css';
-import '@fontsource/andika/cyrillic-400.css';
 import './style.css';
 import { App } from './ui/app';
 import { tada } from './app/tada';

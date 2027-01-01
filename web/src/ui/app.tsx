@@ -1,73 +1,78 @@
 import { useEffect, useState } from 'preact/hooks';
-import { phase, ready, settings, type Phase } from '../app/state';
+import { dropThread, newThread, openThread, settings, threads, titleOf, turns } from '../app/state';
 import { tada } from '../app/tada';
+import { workspace } from '../hands/desk';
 import { t } from '../i18n';
-import { Gear, Mic, MicOff, Square } from './icons';
-import { Lists, Timers } from './lists';
-import { MouthMap } from './mouth-map';
+import { Cross, Gear, List, Menu, Panel, Plus, Speak, Write } from './icons';
+import { Lists } from './lists';
 import { Read } from './read';
 import { SettingsDialog } from './settings';
-import { Talk } from './talk';
+import { Stage } from './stage';
 import { Transcribe } from './transcribe';
+import { Work } from './work';
 
 type Tab = 'talk' | 'read' | 'transcribe' | 'lists';
-const TABS: Tab[] = ['talk', 'read', 'transcribe', 'lists'];
 interface InstallPrompt extends Event { prompt(): Promise<void> }
+const TOOLS = [['read', Speak], ['transcribe', Write], ['lists', List]] as const;
 
-function Controls() {
-  const p: Phase = phase.value;
-  const hold = settings.value.mic === 'hold';
-  const on = p !== 'off';
-  const talking = p === 'speaking' || p === 'thinking';
+function Rail({ tab, go, openSettings }: { tab: Tab; go(t: Tab): void; openSettings(): void }) {
+  const [find, setFind] = useState('');
+  const q = find.trim().toLowerCase();
+  const shown = threads.value.filter((x) => !q || x.title.toLowerCase().includes(q) || x.turns.some((y) => y.text.toLowerCase().includes(q)));
+  const now = titleOf(turns.value);
   return (
-    <div class="controls">
-      <p class="status" role="status">{t(p)}</p>
-      <div class="buttons">
-        {hold
-          ? <button class="mic" disabled={!ready('ears')} data-on={p === 'hearing'}
-              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); void tada.holdStart(); }} onPointerUp={() => tada.holdEnd()} onPointerCancel={() => tada.holdEnd()} onContextMenu={(e) => e.preventDefault()}><Mic />{t('hold')}</button>
-          : <button class="mic" disabled={!ready('ears')} data-on={tada.sound.micOn && on} onClick={() => { if (tada.sound.micOn) tada.mute(); else void tada.listen(); }}>{tada.sound.micOn && on ? <MicOff /> : <Mic />}{tada.sound.micOn && on ? t('mute') : t('start')}</button>}
-        {talking && <button class="stop" onClick={() => tada.stop()}><Square />{t('stop')}</button>}
+    <>
+      <button class="new" onClick={() => { tada.stop(); newThread(); go('talk'); }}><Plus /><span>{t('newChat')}</span></button>
+      <div class="threads">
+        {threads.value.length > 4 && <input type="search" value={find} onInput={(e) => setFind(e.currentTarget.value)} placeholder={t('findChat')} aria-label={t('findChat')} />}
+        {now && !q && <button class="thread" aria-current={tab === 'talk' ? 'true' : undefined} onClick={() => go('talk')}><span>{now}</span></button>}
+        {shown.map((x) => (
+          <div class="thread" key={x.id}>
+            <button onClick={() => { tada.stop(); openThread(x.id); go('talk'); }}><span>{x.title}</span></button>
+            <button class="icon" aria-label={`${t('remove')}: ${x.title}`} onClick={() => dropThread(x.id)}><Cross /></button>
+          </div>
+        ))}
       </div>
-      <div class="chips"><Timers compact /></div>
-    </div>
+      <nav aria-label={t('tools')}>
+        {TOOLS.map(([id, Icon]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><Icon /><span>{t(id)}</span></button>)}
+        <button aria-pressed={workspace.value !== null} onClick={() => { workspace.value = workspace.value ? null : 'browser'; go('talk'); }}><Panel /><span>{t('work')}</span></button>
+        <button onClick={openSettings}><Gear /><span>{t('settings')}</span></button>
+      </nav>
+    </>
   );
 }
 
 export function App() {
   const [tab, setTab] = useState<Tab>('talk');
+  const [whole, setWhole] = useState(false);
   const [open, setOpen] = useState(false);
+  const [drawer, setDrawer] = useState(false);
   const [install, setInstall] = useState<InstallPrompt | null>(null);
   const ja = settings.value.ui === 'ja';
+  const go = (x: Tab) => { setTab(x); setDrawer(false); };
   useEffect(() => { document.documentElement.lang = settings.value.ui; }, [ja]);
   useEffect(() => {
     const offer = (e: Event) => { e.preventDefault(); setInstall(e as InstallPrompt); };
     const typing = (e: KeyboardEvent) => /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test((e.target as HTMLElement).tagName) || !!document.querySelector('dialog[open]');
     const down = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') tada.stop();
+      if (e.key === 'Escape') { tada.stop(); setDrawer(false); }
       if (e.code === 'Space' && settings.value.mic === 'hold' && !typing(e)) { e.preventDefault(); if (!e.repeat) void tada.holdStart(); }
     };
     const up = (e: KeyboardEvent) => { if (e.code === 'Space' && settings.value.mic === 'hold' && !typing(e)) tada.holdEnd(); };
     addEventListener('beforeinstallprompt', offer); addEventListener('keydown', down); addEventListener('keyup', up);
     return () => { removeEventListener('beforeinstallprompt', offer); removeEventListener('keydown', down); removeEventListener('keyup', up); };
   }, []);
+  const working = workspace.value !== null && tab === 'talk';
   return (
-    <>
-      <aside class="stage">
+    <div class="app" data-working={working} data-drawer={drawer}>
+      <aside class="rail">
         <h1>{ja ? <ruby>ただ<rt>tada</rt></ruby> : <ruby>Tada<rt>təˈdɑː</rt></ruby>}</h1>
-        <MouthMap />
-        <Controls />
+        <button class="icon menu" aria-label={t('menu')} aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>{drawer ? <Cross /> : <Menu />}</button>
+        <div class="inside"><Rail tab={tab} go={go} openSettings={() => { setOpen(true); setDrawer(false); }} /></div>
       </aside>
-      <main>
-        <nav aria-label="Tada">
-          {TABS.map((x) => <button key={x} aria-current={tab === x ? 'page' : undefined} onClick={() => setTab(x)}>{t(x)}</button>)}
-          <span class="grow" />
-          {install && <button class="install" onClick={() => void install.prompt().then(() => setInstall(null))}>{t('installApp')}</button>}
-          <button class="icon" aria-label={t('settings')} onClick={() => setOpen(true)}><Gear /></button>
-        </nav>
-        {tab === 'talk' ? <Talk /> : tab === 'read' ? <Read /> : tab === 'transcribe' ? <Transcribe /> : <Lists />}
-      </main>
+      <main>{tab === 'talk' ? <Stage whole={whole} setWhole={setWhole} /> : tab === 'read' ? <Read /> : tab === 'transcribe' ? <Transcribe /> : <Lists />}</main>
+      {working && <Work covered={open || drawer} />}
       <SettingsDialog open={open} onClose={() => setOpen(false)} onInstall={install ? () => void install.prompt().then(() => setInstall(null)) : undefined} />
-    </>
+    </div>
   );
 }

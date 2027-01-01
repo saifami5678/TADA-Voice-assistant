@@ -1,15 +1,22 @@
 import { Ears } from '../engines/ears';
 import { Voice, type Spoken } from '../engines/voice';
-import { Brain } from '../engines/brain';
+import { Brain, type Turn as Message } from '../engines/brain';
 import type { EarsOut } from '../engines/protocol';
 import { Knowledge } from '../brain/knowledge';
+import { echoes } from '../lib/echo';
 import { Skills } from '../brain/skills';
+import { approval, Hands, type Outcome } from '../hands/hands';
+import { doc } from '../hands/desk';
+import { page } from '../hands/reach';
+import { gist, relevant } from '../hands/passages';
+import { understand, yesNo } from '../hands/understand';
+import type { Doc } from '../hands/documents';
 import { Sentences, canSpeak, chunks, guessLanguage, plain } from '../lib/speakable';
 import { defaults } from '../lib/endpoint';
 import { afterName } from '../lib/name';
 import { dropOldParts, groupSizes, hasGroup, isDesktop, loadGroup, type GroupId } from '../lib/store';
-import { brainInfo, caption, list, notes, parts, phase, problem, ready, saying, set, setPart, settings, setup, timers, turns, type Turn } from './state';
-import { history, lookupQuery, system, wantsFacts, wantsWholeNote, withNotes } from './prompt';
+import { brainInfo, caption, list, notes, parts, phase, problem, ready, met, newThread, saying, set, setPart, settings, setup, timers, titleOf, turns, type Turn } from './state';
+import { aboutThis, fromDocument, history, lookupQuery, system, wantsFacts, wantsWholeNote, withNotes } from './prompt';
 import { loadCustomBrain } from './custom-brain';
 import { Sound } from './audio';
 import { t } from '../i18n';
@@ -27,7 +34,18 @@ class Tada {
   readonly brain = new Brain();
   readonly knowledge = new Knowledge();
   private readonly skills: Skills;
+  readonly hands = new Hands(() => ({
+    reply: turns.value.filter((x) => x.who === 'tada' && x.done && x.text).at(-1)?.text ?? '',
+    chat: turns.value.filter((x) => x.text).map((x) => `${x.who === 'you' ? t('you') : t('tada')}: ${x.text}`).join('\n\n'), title: titleOf(turns.value),
+  }));
   private abort?: AbortController;
+  /** What was said out loud lately, to tell our own voice from the person's. */
+  private aloud: { text: string; at: number }[] = [];
+  /** Turns that speak words from a page or a file. */
+  private readonly quotes = new Set<number>();
+  private spokeAt = 0; private quotedAt = 0;
+  /** Did the words now being heard begin over our own voice? Over someone else's words that we were reading? */
+  private over = false; private wary = false;
   private nextId = Math.max(0, ...turns.value.map((x) => x.id)) + 1;
   private micWanted = false;
   private holding = false;
@@ -59,7 +77,7 @@ class Tada {
       },
       lastReply: () => turns.value.filter((x) => x.who === 'tada' && x.done && x.text).at(-1)?.text ?? '',
       setSpeed: (c) => set('speed', Math.min(1.6, Math.max(0.7, Number((settings.value.speed + c * 0.15).toFixed(2))))),
-      clearChat: () => { turns.value = turns.value.slice(-2); },
+      clearChat: () => newThread(2),
     });
     this.sound.onMic = (x) => { if (ready('ears') && this.micOpen()) this.ears.audio(x); };
     this.sound.onQuiet = () => this.settle();
@@ -125,6 +143,7 @@ class Tada {
       await this.warmUp().catch(() => {});
     });
     setup.value = Object.values(parts.value).every((p) => p.status === 'ready') ? 'done' : 'needed';
+    if (setup.value === 'done') met.value = true;
   }
 
   async startBrain(model: Blob, custom: boolean): Promise<void> {
@@ -197,6 +216,9 @@ class Tada {
 
   private onEars(e: EarsOut): void {
     if (e.type === 'start') {
+      this.mark();
+      this.over = Date.now() - this.spokeAt < 800;
+      this.wary = this.micWanted && settings.value.mic === 'handsfree' && Date.now() - this.quotedAt < 3000;
       if (this.dictate) { phase.value = 'hearing'; return; }
       if (phase.value === 'speaking' || phase.value === 'thinking') this.stop();
       phase.value = 'hearing';
@@ -211,22 +233,26 @@ class Tada {
       const called = afterName(text);
       if (called === null && settings.value.wake && settings.value.mic === 'handsfree') { this.settle(); return; }
       // Just the name, and nothing else: Tada is being called, so answer like someone who is listening.
-      void this.answer(called === '' ? (e.lang === 'ja' ? 'こんにちは' : 'Hello') : called ?? text, e.lang || 'en');
+      void this.answer(called === '' ? (e.lang === 'ja' ? 'こんにちは' : 'Hello') : called ?? text, e.lang || 'en', called !== null);
     } else if (e.type === 'error') { problem.value = e.message; this.settle(); }
   }
 
   /** Words from our own last sentence, picked up by the microphone, are not the person. */
   private isEcho(text: string): boolean {
-    const last = turns.value.at(-1);
-    if (!last || last.who !== 'tada' || Date.now() - last.at > 30000) return false;
-    const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-    return bare(text).length > 8 && bare(last.text).includes(bare(text));
+    this.aloud = this.aloud.filter((x) => Date.now() - x.at < 30000);
+    return this.over && echoes(text, this.aloud.map((x) => x.text).join(' '));
   }
 
   // ---------- answering ----------
 
+  private mark(): void {
+    if (!saying.value) return;
+    this.spokeAt = Date.now();
+    if (this.quotes.has(saying.value.turn)) this.quotedAt = this.spokeAt;
+  }
   private settle(): void {
     if (this.sound.busy || this.abort) return;
+    this.mark();
     saying.value = null;
     phase.value = this.micWanted && settings.value.mic === 'handsfree' ? 'listening' : 'off';
     this.tune();
@@ -234,6 +260,7 @@ class Tada {
 
   /** Stops talking and thinking at once. */
   stop(): void {
+    this.mark();
     this.abort?.abort();
     this.abort = undefined;
     this.voice.cancel();
@@ -244,7 +271,8 @@ class Tada {
     this.settle();
   }
 
-  async answer(raw: string, heard?: string): Promise<void> {
+  /** heard: the language, when it came through the microphone. named: whether it began with Tada's name. */
+  async answer(raw: string, heard?: string, named = true): Promise<void> {
     const text = raw.trim();
     if (!text) return;
     this.stop();
@@ -260,13 +288,37 @@ class Tada {
     const update = (p: Partial<Turn>) => { turns.value = turns.value.map((x) => (x.id === me.id ? { ...x, ...p, at: Date.now() } : x)); };
 
     try {
-      const quick = await this.skills.run(text, lang);
+      // A plain yes or no answers the question Tada just asked. Anything else drops it.
+      const waiting = approval.value;
+      approval.value = null;
+      const word = waiting && yesNo(text);
+      if (waiting && word) {
+        await this.perform(word === 'yes' ? waiting.go() : Promise.resolve({ say: lang === 'ja' ? 'わかりました。やめておきます。' : "Okay, I won't." }), text, lang, me.id, update, abort.signal);
+        return;
+      }
+      // Commands are recognised from the person's own words only.
+      const commands = understand(text, lang);
+      if (commands && !named && this.wary) {
+        // Tada was just saying words from a page or a file. Those must never be able to start an action, even through the speakers.
+        const say = lang === 'ja' ? 'いま読んでいた文章と区別するため、「ただ」と呼んでから言ってください。' : "I was just reading someone else's words aloud. So I know it's you, start with my name: \"Tada\", and then what to do.";
+        update({ text: say, done: true });
+        await this.speakAll([say], lang, me.id, abort.signal);
+        return;
+      }
+      if (commands) { await this.perform(this.hands.run(commands, lang), text, lang, me.id, update, abort.signal); return; }
+      const open = aboutThis(text) && (doc.value !== null || page.value !== null);
+      const quick = open ? null : await this.skills.run(text, lang);
       if (abort.signal.aborted) return;
       if (quick) {
         if (quick.stop) { turns.value = turns.value.filter((x) => x.id !== me.id && x.id !== you.id); this.abort = undefined; this.settle(); return; }
         update({ text: quick.say, done: true });
         await this.speakAll(chunks(quick.say, lang), lang, me.id, abort.signal);
         return;
+      }
+      if (open) {
+        const d = await this.hands.current().catch(() => null);
+        if (abort.signal.aborted) return;
+        if (d) { await this.discuss(d, text, false, lang, me.id, update, abort.signal); return; }
       }
       if (!ready('brain')) {
         const say = lang === 'ja' ? 'まだ考える準備をしています。もう少し待ってください。' : 'My thinking part is still starting. Give me a moment and ask again.';
@@ -300,26 +352,7 @@ class Tada {
         ...(found.length && !follows ? [] : history(before)),
         { role: 'user' as const, content: withNotes(text, `${query} ${lang === 'ja' ? text : ''}`, found, replyLang) },
       ];
-      const cut = new Sentences();
-      const queue: Promise<void>[] = [];
-      let full = '';
-      let line: Promise<void> = Promise.resolve();
-      const speak = (s: string) => { line = line.then(() => this.speakOne(s, replyLang, me.id, abort.signal)); queue.push(line); };
-      for await (const piece of this.brain.chat(messages, { signal: abort.signal, temperature: found.length ? 0 : replyLang !== 'en' ? 0.25 : 0.6 })) {
-        if (abort.signal.aborted) return;
-        if (!full) lap('first word');
-        full += piece;
-        update({ text: plain(full).trimStart() });
-        const said = cut.push(piece);
-        if (said.length) lap(`sentence written: ${said.join(' ').length} letters`);
-        for (const s of said) speak(plain(s).trim());
-        // Thinking and speaking share one small processor here. Taking turns gets the first words out far sooner.
-        if (said.length && this.takeTurns) { this.brain.pause(); await line; this.brain.resume(); }
-      }
-      for (const s of cut.end()) speak(plain(s).trim());
-      if (abort.signal.aborted) return;
-      update({ text: plain(full).trim(), done: true });
-      await Promise.all(queue);
+      await this.compose(messages, found.length ? 0 : replyLang !== 'en' ? 0.25 : 0.6, replyLang, me.id, update, abort.signal);
     } catch (e) {
       if (abort.signal.aborted) return;
       console.error(e);
@@ -327,6 +360,73 @@ class Tada {
     } finally {
       if (this.abort === abort) { this.abort = undefined; if (!this.sound.busy) this.settle(); }
     }
+  }
+
+  /** Writes an answer with the language model and speaks it sentence by sentence as it grows. */
+  private async compose(messages: Message[], temperature: number, lang: string, turn: number, update: (p: Partial<Turn>) => void, signal: AbortSignal): Promise<void> {
+    const cut = new Sentences();
+    const queue: Promise<void>[] = [];
+    let full = '';
+    let line: Promise<void> = Promise.resolve();
+    const speak = (s: string) => { line = line.then(() => this.speakOne(s, lang, turn, signal)); queue.push(line); };
+    for await (const piece of this.brain.chat(messages, { signal, temperature })) {
+      if (signal.aborted) return;
+      if (!full) lap('first word');
+      full += piece;
+      update({ text: plain(full).trimStart() });
+      const said = cut.push(piece);
+      for (const s of said) speak(plain(s).trim());
+      // Thinking and speaking share one small processor here. Taking turns gets the first words out far sooner.
+      if (said.length && this.takeTurns) { this.brain.pause(); await line; this.brain.resume(); }
+    }
+    for (const s of cut.end()) speak(plain(s).trim());
+    if (signal.aborted) return;
+    update({ text: plain(full).trim(), done: true });
+    await Promise.all(queue);
+  }
+
+  /** Carries out what was asked, says what happened, and goes on to read or sum up a text if that was the point. */
+  private async perform(work: Promise<Outcome>, asked: string, lang: string, turn: number, update: (p: Partial<Turn>) => void, signal: AbortSignal): Promise<void> {
+    const r = await work;
+    if (signal.aborted) return;
+    if (!r.then) {
+      update({ text: r.say || (lang === 'ja' ? 'できました。' : 'Done.'), done: true });
+      if (r.say) await this.speakAll(chunks(r.say, lang), lang, turn, signal);
+      return;
+    }
+    if (r.then.how === 'summary') { await this.discuss(r.then.doc, asked, true, lang, turn, update, signal); return; }
+    const d = r.then.doc;
+    this.quotes.add(turn);
+    const l = guessLanguage(d.text.slice(0, 600), lang);
+    update({ text: lang === 'ja' ? `「${d.title}」を読みます。` : `Reading "${d.title}".`, done: true });
+    for (const piece of chunks(d.text, l)) {
+      // Stay a little ahead of the listener without filling memory with a whole book.
+      while (this.sound.queued > 20 && !signal.aborted) await new Promise((ok) => setTimeout(ok, 250));
+      if (signal.aborted) return;
+      await this.speakOne(piece, l, turn, signal);
+    }
+  }
+
+  /** Answers from a page or a document, and from nothing else. */
+  private async discuss(d: Doc, asked: string, summary: boolean, lang: string, turn: number, update: (p: Partial<Turn>) => void, signal: AbortSignal): Promise<void> {
+    const reply = settings.value.reply === 'auto' ? lang : settings.value.reply;
+    if (!ready('brain')) {
+      const say = reply === 'ja' ? 'まだ考える準備をしています。もう少し待ってください。' : 'My thinking part is still starting. Give me a moment and ask again.';
+      update({ text: say, done: true });
+      await this.speakAll([say], reply, turn, signal);
+      return;
+    }
+    const room = this.takeTurns || phone ? 1100 : 2400;
+    const excerpt = summary ? gist(d.text, room) : relevant(d.text, asked, room * 0.7).text;
+    this.quotes.add(turn);
+    update({ lang: reply, from: d.title });
+    await this.compose([{ role: 'system', content: system(reply, new Date(), []) }, { role: 'user', content: fromDocument(asked, d.title, excerpt, reply, summary) }], 0, reply, turn, update, signal);
+  }
+
+  /** Answers a question that Tada asked, from a button instead of by voice. */
+  decide(yes: boolean): void {
+    const ja = approval.value?.lang === 'ja';
+    void this.answer(yes ? (ja ? 'はい' : 'Yes') : ja ? 'いいえ' : 'No', ja ? 'ja' : 'en');
   }
 
   /** Says an earlier answer again. */
@@ -344,7 +444,7 @@ class Tada {
 
   private async speakOne(text: string, lang: string, turn: number, signal: AbortSignal): Promise<void> {
     if (signal.aborted || !settings.value.speakReplies || !text) return;
-    const begin = () => { if (signal.aborted) return; phase.value = 'speaking'; saying.value = { turn, text }; this.tune(); };
+    const begin = () => { if (signal.aborted) return; phase.value = 'speaking'; saying.value = { turn, text }; this.aloud.push({ text, at: Date.now() }); this.tune(); };
     if (!canSpeak(lang) || !ready('voice')) { await this.deviceVoice(text, lang, begin, signal); return; }
     const a = await this.say(text, lang);
     if (!a || signal.aborted) return;

@@ -25,6 +25,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:e2e
+      - run: xvfb-run -a -s '-screen 0 1440x920x24' npm run test:link
       - if: failure()
         uses: actions/upload-artifact@v7
         with: { name: screenshots, path: tests/e2e/out }

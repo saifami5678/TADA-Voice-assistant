@@ -63,7 +63,7 @@ describe('text for the voice', () => {
 describe('encyclopedia', () => {
   const s = new Search(data('wiki.bin').split('\n'));
   test.each([['Why is the sky blue?', 'Sky'], ['What is photosynthesis?', 'Photosynthesis'], ['Who was Albert Einstein?', 'Albert Einstein'], ['How do volcanoes erupt?', 'Volcano'], ['What is a black hole?', 'Black hole'],
-    ['Who painted the Mona Lisa?', 'Mona Lisa'], ['What causes earthquakes?', 'Earthquake'], ['What is the boiling point of water?', 'Boiling point'], ['How do bees make honey?', 'Bee'], ['When did World War 2 end?', 'World War II']])('%s', (q, title) => {
+    ['Who painted the Mona Lisa?', 'Mona Lisa'], ['What causes earthquakes?', 'Earthquake'], ['What is the boiling point of water?', 'Boiling point'], ['How do bees make honey?', 'Honey'], ['When did World War 2 end?', 'World War II']])('%s', (q, title) => {
     expect(s.find(q)[0].title.toLowerCase()).toContain(title.toLowerCase());
   });
   test('nothing for small talk', () => expect(s.find('how are you')).toEqual([]));

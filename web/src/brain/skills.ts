@@ -263,14 +263,14 @@ export class Skills {
     if (/\bwho won (the )?(game|match|last night|yesterday|today)|\b(score|result)s? (of|for|from) (the )?(game|match|last night|yesterday|today)/.test(low)) return say('live scores');
     if (/\b(traffic|next (bus|train)|bus arriv|when is the next (bus|train|mrt))/.test(low)) return say('live transport times');
     if (/\b(20(2[5-9]|[3-9]\d))\b/.test(low) && /\b(who|won|winner|elected|president|happened|news|champion)/.test(low)) return { say: "That's too recent for me to know reliably. I work without the internet, so I'd only be guessing." };
-    if (/^(play|put on) (some |a )?(music|song|video|youtube|spotify)|\b(send|write) (an? )?(email|text|message) to\b|^call \w+/.test(low)) return { say: "I can't control other apps. I can talk, answer questions, do maths, set timers and keep your lists." };
+    if (/^(play|put on) (some |a )?(music|song|video|youtube|spotify)|\b(send|write) (an? )?(email|text|message) to\b|^call \w+/.test(low)) return { say: "I can't send messages or make calls. I can open apps and websites, work on web pages, find files, answer questions and keep your lists." };
     return null;
   }
 
   private self(t: string): Maybe {
     const low = tidy(t.toLowerCase());
     if (/^(who|what) are you$|^what's your name$|^what is your name$|^introduce yourself$|^tell me about yourself$/.test(low)) return { say: "I'm Tada, your voice assistant. I listen, think and speak entirely on this device, so nothing you say ever leaves it." };
-    if (/^what can you do( for me)?$|^(help|how can you help( me)?)$|^what (are|do) you (good at|know)$/.test(low)) return { say: 'I can answer questions, do maths, convert units, set timers and alarms, keep your lists, define words, and read text aloud. All of it works without the internet.' };
+    if (/^what can you do( for me)?$|^(help|how can you help( me)?)$|^what (are|do) you (good at|know)$/.test(low)) return { say: 'I can talk with you, answer questions, do maths, set timers and keep your lists. I can also work on web pages, open apps, and find, read and sum up files when you ask me to.' };
     if (/^(are you (listening|recording)|do you (record|spy|store)).*|^is (this|it) private$/.test(low)) return { say: 'Everything stays on this device. I have no server to send it to.' };
     if (/^(hi|hey|hello|good (morning|afternoon|evening))( there| tada)*$/.test(low)) { const h = this.w.now().getHours(); return { say: `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}! What can I do for you?` }; }
     if (/^(thanks|thank you|cheers)( so much| very much| a lot| tada)*$/.test(low)) return { say: "You're welcome." };
@@ -378,7 +378,7 @@ export class Skills {
   private selfJa(t: string): Maybe {
     const q = tidy(t);
     if (/^(あなた|君|きみ)?は?(誰|だれ|何者)(ですか|なの)?$|(名前|お名前)(は|を)(何|なに|教えて)?(ですか)?$|^自己紹介/.test(q)) return { say: 'ただ、です。聞くことも、考えることも、話すことも、すべてこの端末の中だけで行う音声アシスタントです。' };
-    if (/^(何|なに)が?(できる|できます)(の|か)?$|^使い方/.test(q)) return { say: '質問に答えたり、計算、単位の変換、タイマー、買い物リスト、文章の読み上げができます。インターネットはいりません。' };
+    if (/^(何|なに)が?(できる|できます)(の|か)?$|^使い方/.test(q)) return { say: 'お話をしたり、質問に答えたり、計算やタイマー、リストの管理ができます。頼まれれば、ウェブページの操作、アプリの起動、ファイルを探して読むこともできます。' };
     if (/^(おはよう(ございます)?|こんにちは|こんばんは)$/.test(q)) return { say: `${/おはよう/.test(q) ? 'おはようございます' : q}。何をお手伝いしましょうか？` };
     if (/^(今日は|もう|すごく|とても|ああ|あー|、)*(疲れた|つかれた|疲れました)(よ|な|なあ|ね)?$/.test(q)) return { say: 'おつかれさまでした。今日はゆっくり休んでくださいね。' };
     if (/^おやすみ(なさい)?$/.test(q)) return { say: 'おやすみなさい。よい夢を。' };

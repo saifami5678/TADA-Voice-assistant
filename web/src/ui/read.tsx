@@ -88,7 +88,7 @@ export function Read() {
       </div>
       <div class="actions">
         {busy ? <button class="primary" onClick={halt}>{t('stop')}</button> : <button class="primary" disabled={!ready('voice') || !text.trim()} onClick={() => void run('play')}>{t('readGo')}</button>}
-        <button disabled={!ready('voice') || !text.trim() || busy} onClick={() => void run('save')}>{t('readSave')}</button>
+        <button disabled={!ready('voice') || !text.trim() || !!work} onClick={() => void run('save')}>{t('readSave')}</button>
         {work && <span class="hint">{t('making')} {work.done + 1} / {work.of}</span>}
       </div>
       {!ready('voice') && <p class="hint">{t('needVoice')}</p>}

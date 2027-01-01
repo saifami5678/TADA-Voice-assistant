@@ -4,7 +4,7 @@ import { tada } from '../app/tada';
 import type { Segment } from '../engines/ears';
 import { resample } from '../lib/dsp';
 import { t } from '../i18n';
-import { CopyButton } from './talk';
+import { CopyButton } from './stage';
 import { download } from './read';
 
 const stamp = (s: number, sep = ',') => {

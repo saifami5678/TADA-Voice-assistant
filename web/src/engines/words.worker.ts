@@ -43,7 +43,9 @@ async function transcribe(audio: Float32Array, language: string): Promise<{ text
     prev = best;
   }
   logits.dispose();
-  text = text.replaceAll('▁', ' ').replace(/\s+/g, ' ').trim()
+  text = text.replaceAll('▁', ' ').replace(/\s+/g, ' ')
+    // The recogniser sometimes glues a number to the word before it: "at9".
+    .replace(/\b(at|in|on|of|for|to|by|and|is|until|from|than)(\d)/gi, '$1 $2').trim()
     .replace(/([a-z]{4,})(\d)/gi, '$1 $2').replace(/(?<=[\u3040-\u9fff、。]) (?=[\u3040-\u9fff])/g, '');
   // Noise and breathing come out as a lone full stop or filler.
   return { text: /[\p{L}\p{N}]/u.test(text) ? text : '', lang: heard || language };
