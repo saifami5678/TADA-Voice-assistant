@@ -1,9 +1,18 @@
-# Builds the installable desktop apps. Run it by hand from the Actions tab, or
-# push a tag such as v2.0.0 to also attach the installers to a release draft.
-# A pull request that touches the desktop app builds and tests it on all three systems.
+# Builds the installers for Windows, macOS and Linux, installs each one the way a
+# person would, and tries out the installed copy.
+#
+# To publish a new version: change "version" in package.json. Then open the Actions tab,
+# choose Desktop, press "Run workflow", tick "Publish", and run it. When all three
+# systems pass, the downloads on the README change to the new version by themselves.
+# Pushing a tag with the same number, such as v2.1.0, does the same.
 name: Desktop
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish: put the finished downloads on the public Releases page'
+        type: boolean
+        default: false
   push:
     tags: ['v*']
   pull_request:
@@ -12,30 +21,59 @@ concurrency:
   group: desktop-${{ github.ref }}
   cancel-in-progress: true
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, script: 'dist:win', app: 'release/win-unpacked/Tada.exe', files: 'release/*.exe' }
-          - { os: macos-latest, script: 'dist:mac', app: 'release/mac-arm64/Tada.app/Contents/MacOS/Tada', files: 'release/*.dmg' }
-          - { os: ubuntu-latest, script: 'dist:linux', app: 'release/linux-unpacked/tada', files: 'release/*.AppImage release/*.deb' }
+          - { os: windows-latest, script: 'dist:win' }
+          - { os: macos-latest, script: 'dist:mac' }
+          - { os: ubuntu-latest, script: 'dist:linux' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-    env: { CSC_IDENTITY_AUTO_DISCOVERY: false }
+    # The Mac app gets a local signature, which costs nothing. Without one, macOS calls a downloaded app "damaged" and will not open it at all.
+    env: { CSC_IDENTITY_AUTO_DISCOVERY: false, CSC_FOR_PULL_REQUEST: true }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run ${{ matrix.script }}
-      - name: Try the finished app
-        shell: bash
+
+      - name: Install it on Windows and try it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-ChildItem release -File | Format-Table Name, Length
+          $to = "$env:RUNNER_TEMP\Tada"
+          $setup = Start-Process -FilePath (Resolve-Path release\Tada-Windows.exe) -ArgumentList '/S', "/D=$to" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "the installer ended with $($setup.ExitCode)" }
+          node tests/e2e/desktop.mjs "$to\Tada.exe"
+          exit $LASTEXITCODE
+      - name: Install it on macOS and try it
+        if: runner.os == 'macOS'
+        run: |
+          mv release/Tada-Mac-arm64.dmg release/Tada-Mac-Apple-chip.dmg
+          mv release/Tada-Mac-x64.dmg release/Tada-Mac-Intel-chip.dmg
+          ls -la release
+          for chip in Intel Apple; do
+            rm -rf "$RUNNER_TEMP/Tada.app"
+            hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/disk" "release/Tada-Mac-$chip-chip.dmg"
+            cp -R "$RUNNER_TEMP/disk/Tada.app" "$RUNNER_TEMP/Tada.app"
+            hdiutil detach "$RUNNER_TEMP/disk"
+            codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/Tada.app"
+            lipo -archs "$RUNNER_TEMP/Tada.app/Contents/MacOS/Tada"
+          done
+          node tests/e2e/desktop.mjs "$RUNNER_TEMP/Tada.app/Contents/MacOS/Tada"
+      - name: Install it on Linux and try it
+        if: runner.os == 'Linux'
         run: |
           ls -la release
-          ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1440x920x24"' || '' }} node tests/e2e/desktop.mjs '${{ matrix.app }}'
+          sudo apt-get install -y ./release/Tada-Linux.deb
+          xvfb-run -a -s '-screen 0 1440x920x24' node tests/e2e/desktop.mjs "$(readlink -f "$(command -v tada)")"
+
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: 'screenshots-${{ runner.os }}', path: tests/e2e/out, if-no-files-found: ignore, retention-days: 7 }
@@ -43,16 +81,35 @@ jobs:
         with:
           name: Tada-${{ runner.os }}
           path: |
-            release/*.exe
-            release/*.dmg
-            release/*.AppImage
-            release/*.deb
+            release/Tada-Windows.exe
+            release/Tada-Mac-*-chip.dmg
+            release/Tada-Linux.AppImage
+            release/Tada-Linux.deb
           compression-level: 0
           if-no-files-found: error
-          retention-days: 30
-      - if: startsWith(github.ref, 'refs/tags/')
-        shell: bash
+          retention-days: 7
+
+  publish:
+    # Only when a person asked for it, and only when every system has passed.
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "Tada $GITHUB_REF_NAME" --notes "Everything is inside the installer. Nothing else is downloaded." || true
-          gh release upload "$GITHUB_REF_NAME" ${{ matrix.files }} --clobber
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$version" ]; then echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $version."; exit 1; fi
+          if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "::error title=Already published::$version is public already. Raise \"version\" in package.json first."; exit 1; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v7
+        with: { pattern: 'Tada-*', path: files, merge-multiple: true }
+      - name: Publish the downloads
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cd files
+          test "$(ls | wc -l)" = 5
+          sha256sum Tada-* | tee SHA256SUMS.txt
+          gh release create "$VERSION" Tada-* SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Tada ${VERSION#v}" --notes-file ../docs/RELEASE.md

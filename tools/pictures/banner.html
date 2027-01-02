@@ -1,0 +1,61 @@
+<!doctype html><meta charset="utf-8">
+<!-- The moving banner and the buttons of the README. Drawn by tools/pictures/make.mjs, with the same physics as web/src/ui/plate.tsx. -->
+<link rel="stylesheet" href="../../node_modules/@fontsource-variable/saira/wdth.css"><link rel="stylesheet" href="../../node_modules/@fontsource/andika/latin-ext-400.css"><link rel="stylesheet" href="../../node_modules/@fontsource/andika/latin-400.css">
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  body { background: transparent; color: #e7f4f2; font-family: "Saira Variable", "Noto Sans CJK JP", sans-serif; }
+  #banner { position: relative; width: 1280px; height: 460px; background: #07202a; border-radius: 20px; overflow: hidden; }
+  #banner.social { height: 640px; border-radius: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .words { position: absolute; left: 64px; top: 50%; transform: translateY(-50%); width: 560px; }
+  .ipa { font-family: Andika; font-size: 30px; color: #93b4bb; line-height: 1; margin: 0 0 2px 8px; }
+  h1 { font-size: 136px; line-height: .95; font-stretch: 125%; font-weight: 600; letter-spacing: -.015em; }
+  p { font-size: 33px; line-height: 1.28; font-weight: 350; margin-top: 22px; } p + p { font-size: 22px; color: #93b4bb; margin-top: 14px; font-weight: 400; }
+  .button { display: inline-flex; align-items: center; gap: 14px; height: 64px; padding: 0 30px 0 26px; border-radius: 12px; font-size: 25px; font-weight: 600; color: #07202a; white-space: nowrap; }
+  .web { background: #a6f3da; } .get { background: #ffb454; }
+  svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+</style>
+<div id="banner"><canvas width="1280" height="460"></canvas><div class="words"><div class="ipa">təˈdɑː</div><h1>Tada</h1><p id="line1"></p><p id="line2"></p></div></div>
+<p><span class="button web" id="web"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M4 9v6M8 6v12M12 9v6M16 7v10M20 10v4"/></svg><span></span></span></p>
+<p><span class="button get" id="get"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span></span></span></p>
+<script>
+const WORDS = {
+  en: ['Talk with an AI that lives on your own device.', 'Free. Works offline. No account and no API key.', 'Use it on the web', 'Install the app'],
+  ja: ['この端末の中で動くAIと話そう。', '無料、オフライン対応、アカウントもAPIキーも不要。', 'ウェブで使う', 'アプリを入れる'],
+};
+function words(lang) { const w = WORDS[lang]; line1.textContent = w[0]; line2.textContent = w[1]; web.lastElementChild.textContent = w[2]; get.lastElementChild.textContent = w[3]; }
+// A seeded random, so the picture comes out the same every time.
+let seed = 7; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const COUNT = 15000, HUMAN = [255, 180, 84], MACHINE = [166, 243, 218];
+const g = new Float32Array(COUNT * 4), heap = new Float32Array(COUNT);
+for (let i = 0; i < COUNT; i++) { const r = Math.sqrt(rnd()), a = rnd() * 2 * Math.PI; g.set([r * Math.cos(a), r * Math.sin(a), 0, rnd() * 10], i * 4); g[i * 4 + 2] = Math.min(1, Math.max(0, .5 - g[i * 4 + 1] * .95)); heap[i] = (rnd() + rnd() + rnd() - 1.5) * .2; }
+let n = 3, m = 7, energy = .12, turn = .2, owner = .5, since = 0;
+/** One thirtieth of a second. who: 0 you, 1 Tada, .5 nobody. */
+function step(t, aimN, aimM, aimE, who) {
+  const dt = 1 / 30; if (who !== owner) { owner = who; since = t; }
+  const ease = 1 - Math.exp(-dt * 7); n += (aimN - n) * ease; m += (aimM - m) * ease; energy += (aimE - energy) * (1 - Math.exp(-dt * (aimE > energy ? 14 : 3))); turn += dt * .02;
+  const a = n * Math.PI, b = m * Math.PI, c = Math.cos(turn), s = Math.sin(turn), pull = 2 * (.25 + energy) * .42, shake = Math.SQRT2 * (.003 + energy * .021), front = (t - since) / .62;
+  for (let i = 0, k = 0; i < COUNT; i++, k += 4) {
+    let x = g[k], y = g[k + 1]; const px = (c * x - s * y) * .5, py = (s * x + c * y) * .5;
+    const ax = Math.cos(a * px), bx = Math.cos(b * px), ay = Math.cos(a * py), by = Math.cos(b * py), f = ax * by - bx * ay;
+    const fx = -a * Math.sin(a * px) * by + b * Math.sin(b * px) * ay, fy = -b * ax * Math.sin(b * py) + a * bx * Math.sin(a * py), k1 = (pull * (f - heap[i])) / (a * a + b * b), j = shake * Math.min(1, Math.abs(f) * .9 + .34);
+    x -= k1 * (c * fx + s * fy) - (rnd() - .5) * j; y -= k1 * (-s * fx + c * fy) - (rnd() - .5) * j;
+    if (x * x + y * y > 1) { const r = Math.sqrt(rnd()) * .98, q = rnd() * 6.2832; x = r * Math.cos(q); y = r * Math.sin(q); }
+    g[k] = x; g[k + 1] = y;
+    if (owner === .5) g[k + 2] += (Math.min(1, Math.max(0, .5 - y * .95)) - g[k + 2]) * dt * 2.4; else if (front > (owner ? 1 + y : 1 - y) / 2) g[k + 2] += (owner - g[k + 2]) * dt * 7;
+  }
+}
+function draw(t, cx, cy, size) {
+  const el = document.querySelector('canvas'), d = el.getContext('2d'); d.setTransform(1, 0, 0, 1, 0, 0); d.clearRect(0, 0, el.width, el.height); d.scale(el.width / 1280, el.width / 1280);
+  const scale = size / .846, c = Math.cos(turn), s = Math.sin(turn);
+  const put = (x, y, lift) => { const z = 2.75 - y * .86 - lift * .5, e = -y * .5 + lift * .86 - .02; return [cx + (x * scale) / z, cy - ((e + .05 * 0) * scale) / z - .07 * scale, z]; };
+  for (let i = 0; i < 180; i++) { const p = (i / 90) * Math.PI, q = ((i + 1) / 90) * Math.PI, [x1, y1] = put(1.045 * Math.cos(p), 1.045 * Math.sin(p), 0), [x2, y2] = put(1.045 * Math.cos(q), 1.045 * Math.sin(q), 0), w = (1 - Math.sin(p)) / 2; d.strokeStyle = `rgba(${HUMAN.map((h, j) => h + (MACHINE[j] - h) * w).join()},${.3 + .3 * (1 - w)})`; d.beginPath(); d.moveTo(x1, y1); d.lineTo(x2, y2); d.stroke(); }
+  for (let i = 0, k = 0; i < COUNT; i++, k += 4) {
+    const x = g[k], y = g[k + 1], w = g[k + 2], px = (c * x - s * y) * .5, py = (s * x + c * y) * .5;
+    const f = Math.cos(n * Math.PI * px) * Math.cos(m * Math.PI * py) - Math.cos(m * Math.PI * px) * Math.cos(n * Math.PI * py), lift = f * energy * .085 * Math.sin(t * 11 + g[k + 3] * 1.3), [sx, sy, z] = put(x, y, lift);
+    const r = (size / 430) * (.7 + ((g[k + 3] * 7.3) % 1) * .9) * 2.75 / z * .62, near = (y + 1.1) / 2.2;
+    d.fillStyle = `rgba(${Math.round(HUMAN[0] + (MACHINE[0] - HUMAN[0]) * w)},${Math.round(HUMAN[1] + (MACHINE[1] - HUMAN[1]) * w)},${Math.round(HUMAN[2] + (MACHINE[2] - HUMAN[2]) * w)},${Math.min(1, (.5 + .45 * near) * (.8 + Math.abs(lift) * 4))})`;
+    d.beginPath(); d.arc(sx, sy, r, 0, 7); d.fill();
+  }
+}
+</script>

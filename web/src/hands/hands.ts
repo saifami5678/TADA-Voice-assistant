@@ -41,7 +41,10 @@ export class Hands {
     offer.value = null;
     for (let i = 0; i < commands.length; i++) {
       const c = commands[i];
-      const power = await this.power(c);
+      // Decided once. What permission is asked for and what is then done must come from the same decision,
+      // or a slow laptop that answers differently the second time could open an app on the permission for web pages.
+      let power: Power | null;
+      try { power = await this.power(c, l); } catch (e) { const say = e instanceof Stop ? e.say : l('Something went wrong while I was doing that.', '操作の途中で問題が起きました。'); addActivity(say, false); return { say: [...said, say].join(lang === 'ja' ? '' : ' ') }; }
       if (power && settings.value.may[power] === 'no') {
         return { say: [...said, l(`You have switched off ${power === 'web' ? 'web pages' : power === 'apps' ? 'opening apps' : 'files'} for me. You can change that in Settings.`, '設定でこの操作がオフになっています。設定から変更できます。')].join(' ') };
       }
@@ -52,7 +55,7 @@ export class Hands {
         return this.ask([...said, text].join(' '), lang, async () => { set('may', { ...settings.value.may, [power]: 'yes' }); return this.run(commands.slice(i), lang); });
       }
       try {
-        const r = await this.one(c, lang, l, once.risky);
+        const r = await this.one(c, lang, l, once.risky, power);
         if ('risky' in r) return this.ask([...said, r.risky].join(' '), lang, () => this.run(commands.slice(i), lang, { risky: r.key }));
         once = {};
         if (r.say) said.push(r.say);
@@ -75,16 +78,17 @@ export class Hands {
   }
 
   /** "Open Spotify" may mean an app or a site. The laptop knows which it has. */
-  private async power(c: Command): Promise<Power | null> {
+  private async power(c: Command, l: L): Promise<Power | null> {
     if (c.do !== 'open') return POWER[c.do] ?? null;
-    return await this.isApp(c) ? 'apps' : 'web';
+    if (desktop && !(c.site && /\./.test(c.name))) {
+      const r = await desktop.do('app.find', { name: c.name });
+      if (r.ok && (!c.site || r.sure === true)) return 'apps';
+      if (!r.ok && r.why !== 'not-found' && !c.site) throw new Stop(l('The laptop did not tell me in time which apps it has. Please ask me again.', 'アプリの一覧を時間内に取得できませんでした。もう一度言ってください。'));
+    }
+    return c.site ? 'web' : null; // a name that is neither an app nor a site needs no permission, because nothing is opened
   }
-  private async isApp(c: Extract<Command, { do: 'open' }>): Promise<boolean> {
-    if (!desktop) return false;
-    if (c.site && /\./.test(c.name)) return false;
-    const r = await desktop.do('app.find', { name: c.name });
-    return r.ok && (!c.site || r.sure === true);
-  }
+  /** The last check, right where it happens. It only fails if something above is wrong. */
+  private must(power: Power): void { if (settings.value.may[power] !== 'yes') throw new Error(`no permission for ${power}`); }
 
   private why(r: Extract<Result, { ok: false }>, l: L): Stop {
     const say: Record<string, [string, string]> = {
@@ -116,15 +120,15 @@ export class Hands {
     else { offer.value = { url, name }; throw new Stop(l(`Your browser wants you to open ${name} yourself. Press the button on the screen.`, `${name}を開くには、画面のボタンを押してください。`)); }
   }
 
-  private async one(c: Command, lang: string, l: L, sure?: string): Promise<{ say: string; log?: string; then?: Outcome['then'] } | { risky: string; key: string }> {
+  private async one(c: Command, lang: string, l: L, sure?: string, as: Power | null = POWER[c.do] ?? null): Promise<{ say: string; log?: string; then?: Outcome['then'] } | { risky: string; key: string }> {
     const ja = lang === 'ja';
     switch (c.do) {
       case 'open': {
-        if (await this.isApp(c)) { const r = await this.need(desktop!.do('app.open', { name: c.name }), l); return { say: l(`Opening ${r.name}.`, `${r.name}を開きます。`) }; }
-        if (c.site) { await this.openUrl(c.site.url, c.site.name, l); return { say: l(`Here is ${c.site.name}.`, `${c.site.name}を開きました。`), log: l(`Opened ${c.site.name}`, `${c.site.name}を開いた`) }; }
-        if (desktop) {
+        if (as === 'apps') { this.must('apps'); const r = await this.need(desktop!.do('app.open', { name: c.name }), l); return { say: l(`Opening ${r.name}.`, `${r.name}を開きます。`) }; }
+        if (as === 'web' && c.site) { this.must('web'); await this.openUrl(c.site.url, c.site.name, l); return { say: l(`Here is ${c.site.name}.`, `${c.site.name}を開きました。`), log: l(`Opened ${c.site.name}`, `${c.site.name}を開いた`) }; }
+        if (desktop && settings.value.may.files === 'yes') {
           const r = await desktop.do('file.find', { q: c.name });
-          if (r.ok && settings.value.may.files === 'yes') { files.value = r.list as Found[]; return this.one({ do: 'open-file', n: 1 }, lang, l, sure); }
+          if (r.ok) { files.value = r.list as Found[]; return this.one({ do: 'open-file', n: 1 }, lang, l, sure); }
         }
         throw new Stop(desktop ? l(`I can't find an app or site called ${c.name}. I could search the web for it instead.`, `「${c.name}」というアプリやサイトは見つかりません。ウェブで検索することもできます。`)
           : l(`I don't know a site called ${c.name}. From a web page I can't open apps, but the desktop version of me can.`, `「${c.name}」というサイトは見つかりません。アプリを開くにはデスクトップ版が必要です。`));

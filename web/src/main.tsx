@@ -36,5 +36,6 @@ async function offline(): Promise<void> {
   } catch (e) { console.warn('Tada: offline support is unavailable here.', e); }
 }
 
-render(<App />, document.getElementById('app')!);
-void tada.begin(offline());
+const settled = offline();
+render(<App settled={settled} />, document.getElementById('app')!);
+void tada.begin(settled);

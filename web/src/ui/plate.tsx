@@ -72,7 +72,7 @@ export function Plate() {
 
     let count = weak ? 5000 : 9000; let n = 3; let m = 7; let energy = 0.5; let turn = 0; let owner = 0.5; let since = 0; let drawn = 0; let slow = 0; let vowelAt = 0; let raf = 0;
     /** Where the plate sits, in pixels: the middle of whatever room the words leave. It glides there, so a growing answer never makes it jump. */
-    const seat = { x: 0, y: 0, w: 0 }; const aim = { x: 0, y: 0, w: 0 }; let looked = 0;
+    const seat = { x: 0, y: 0, w: 0 }; const aim = { x: 0, y: 0, w: 0 }; let looked = 0; const born = performance.now();
     const sound = new Float32Array(2048);
     const still = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -132,7 +132,7 @@ export function Plate() {
         looked = now;
         const gap = el.parentElement!.querySelector('.gap')?.getBoundingClientRect(); const own = el.getBoundingClientRect();
         if (gap) { aim.x = gap.x + gap.width / 2 - own.x; aim.y = gap.y + gap.height / 2 - own.y; aim.w = gap.height < 90 ? 0 : Math.max(150, Math.min(gap.width * 0.92, gap.height * 1.86)); }
-        if (!seat.w) Object.assign(seat, aim);
+        if (!seat.w || now - born < 1500) Object.assign(seat, aim); // while the page is still arranging itself, it does not glide
       }
       const glide = calm ? 1 : 1 - Math.exp(-dt * 4);
       seat.x += (aim.x - seat.x) * glide; seat.y += (aim.y - seat.y) * glide; seat.w += (aim.w - seat.w) * glide;

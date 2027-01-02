@@ -41,11 +41,13 @@ export interface Settings {
   sayAs: { from: string; to: string }[];
   may: Record<Power, 'ask' | 'yes' | 'no'>;
   calm: boolean;
+  /** Without the language model: smaller, and still able to listen, speak, calculate and look things up. */
+  light: boolean;
 }
 export const settings = saved<Settings>('settings', {
   ui: navigator.language.startsWith('ja') ? 'ja' : 'en', voice: 0, speed: 1.05, quality: 'auto', reply: 'auto', mic: 'handsfree',
   interrupt: true, wake: false, ipa: true, speakReplies: true, gpu: true, sayAs: [],
-  may: { web: 'ask', apps: 'ask', files: 'ask' }, calm: false,
+  may: { web: 'ask', apps: 'ask', files: 'ask' }, calm: false, light: false,
 });
 export const set = <K extends keyof Settings>(k: K, v: Settings[K]) => { settings.value = { ...settings.value, [k]: v }; };
 
@@ -91,6 +93,12 @@ export const parts = signal<Record<GroupId, PartState>>({
 export const setPart = (id: GroupId, p: Partial<PartState>) => { parts.value = { ...parts.value, [id]: { ...parts.value[id], ...p } }; };
 export const ready = (id: GroupId) => parts.value[id].status === 'ready';
 export const allReady = computed(() => ready('ears') && ready('voice') && ready('brain'));
+/** Enough to hold a conversation. The mind may still be on its way. */
+export const usable = computed(() => ready('ears') && ready('voice'));
+/** Seconds until everything is copied, once there is something to go by. */
+export const timeLeft = signal<number | null>(null);
+/** How many bytes this browser still lets Tada keep, when it says so. */
+export const space = signal<number | null>(null);
 /** "checking" until we know whether the models are already on this device. */
 export const setup = signal<'checking' | 'needed' | 'running' | 'done'>('checking');
 export const brainInfo = signal<{ name: string; gpu: boolean; custom: boolean } | null>(null);

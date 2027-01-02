@@ -4,7 +4,7 @@ import { deflateRawSync } from 'node:zlib';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { gist, relevant } from '../../web/src/hands/passages';
+import { gist, lead, pick, relevant, sentences } from '../../web/src/hands/passages';
 import { unzip } from '../../web/src/hands/documents';
 
 const { findFiles, freshName, pickApp } = createRequire(import.meta.url)('../../desktop/files.cjs');
@@ -36,4 +36,15 @@ describe('finding apps and files on the laptop', () => {
   test('finds by name and kind', async () => { expect(await find('history essay')).toEqual(['history essay.docx']); expect(await find('budget spreadsheet')).toEqual(['budget 2026.xlsx']); });
   test('never offers programs or hidden files', async () => { expect(await find('budget')).toEqual(['budget 2026.xlsx']); expect(await find('budget.exe')).toEqual([]); });
   test('saving never replaces a file or leaves the folder', () => { expect(freshName(join(dir, 'a'), 'notes', '.txt')).toBe(join(dir, 'a', 'notes (2).txt')); expect(freshName(dir, '../../etc/passwd', '.txt').startsWith(dir + '/')).toBe(true); });
+});
+
+describe('answers without the language model', () => {
+  const text = 'The harbour lighthouse was built in 1871 by the engineer Anna Lindqvist. It stands 34 metres tall. In 1968 the lamp became electric and the last keeper, Tomas Berg, moved to the town. Today the lighthouse is a small museum. It opens on Saturdays, and children enter free.';
+  test.each([['who was the last keeper of the lighthouse?', /Tomas Berg/], ['when was it built?', /1871/], ['when is the museum open on saturdays?', /Saturdays/]])('%s', (q, want) => {
+    const got = pick(sentences(text), q, 2).join(' ');
+    expect(got).toMatch(want);
+    expect(got).toMatch(/[.]$/);
+  });
+  test('says nothing when the text does not say', () => expect(pick(sentences(text), 'what is the price of a boat ticket?', 2)).toEqual([]));
+  test('opens an article with whole sentences', () => expect(lead(text, 'who was the last keeper?')).toBe('The harbour lighthouse was built in 1871 by the engineer Anna Lindqvist. It stands 34 metres tall. In 1968 the lamp became electric and the last keeper, Tomas Berg, moved to the town.'));
 });
