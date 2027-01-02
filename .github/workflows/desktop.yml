@@ -1,10 +1,16 @@
 # Builds the installable desktop apps. Run it by hand from the Actions tab, or
-# push a tag such as v1.0.0 to also attach the installers to a release draft.
+# push a tag such as v2.0.0 to also attach the installers to a release draft.
+# A pull request that touches the desktop app builds and tests it on all three systems.
 name: Desktop
 on:
   workflow_dispatch:
   push:
     tags: ['v*']
+  pull_request:
+    paths: ['desktop/**', 'web/src/hands/**', 'tests/e2e/desktop.mjs', 'package.json', 'package-lock.json', '.github/workflows/desktop.yml']
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -13,9 +19,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, script: 'dist:win', files: 'release/*.exe' }
-          - { os: macos-latest, script: 'dist:mac', files: 'release/*.dmg' }
-          - { os: ubuntu-latest, script: 'dist:linux', files: 'release/*.AppImage release/*.deb' }
+          - { os: windows-latest, script: 'dist:win', app: 'release/win-unpacked/Tada.exe', files: 'release/*.exe' }
+          - { os: macos-latest, script: 'dist:mac', app: 'release/mac-arm64/Tada.app/Contents/MacOS/Tada', files: 'release/*.dmg' }
+          - { os: ubuntu-latest, script: 'dist:linux', app: 'release/linux-unpacked/tada', files: 'release/*.AppImage release/*.deb' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env: { CSC_IDENTITY_AUTO_DISCOVERY: false }
@@ -25,6 +31,14 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run ${{ matrix.script }}
+      - name: Try the finished app
+        shell: bash
+        run: |
+          ls -la release
+          ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1440x920x24"' || '' }} node tests/e2e/desktop.mjs '${{ matrix.app }}'
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'screenshots-${{ runner.os }}', path: tests/e2e/out, if-no-files-found: ignore, retention-days: 7 }
       - uses: actions/upload-artifact@v7
         with:
           name: Tada-${{ runner.os }}
@@ -34,6 +48,8 @@ jobs:
             release/*.AppImage
             release/*.deb
           compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
       - if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         env: { GH_TOKEN: '${{ github.token }}' }

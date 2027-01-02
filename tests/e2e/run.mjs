@@ -57,6 +57,11 @@ async function open(mic, options = {}) {
     args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(mic ? [`--use-file-for-fake-audio-capture=${mic}%noloop`] : [])],
   });
   ctx.on('request', (r) => { const u = new URL(r.url()); if (/^(http|ws)/.test(u.protocol) && u.host !== app.host) foreign.add(u.href); });
+  await ctx.addInitScript(() => {
+    window.heardHere = [];
+    const Plain = window.Worker;
+    window.Worker = class extends Plain { constructor(...a) { super(...a); this.addEventListener('message', (e) => { if (e.data?.type === 'heard') window.heardHere.push(e.data.text); }); } };
+  });
   if (!mic) await ctx.addInitScript(standIn);
   const page = ctx.pages()[0] ?? await ctx.newPage();
   page.on('pageerror', (e) => { console.log('   page error:', e.message); failures.push(`page error: ${e.message}`); });
@@ -66,10 +71,14 @@ async function open(mic, options = {}) {
 }
 const failures = [];
 const only = process.argv[2];
+let s;
 async function step(name, run) {
   const t = Date.now();
   try { const note = await run(); console.log(`✓ ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)${note ? `\n     ${String(note).replaceAll('\n', '\n     ')}` : ''}`); }
-  catch (e) { console.log(`✗ ${name}\n     ${e.message.split('\n').slice(0, 6).join('\n     ')}`); failures.push(name); }
+  catch (e) { console.log(`✗ ${name}\n     ${e.message.split('\n').slice(0, 6).join('\n     ')}`); failures.push(name);
+    const heard = await s?.page.evaluate(() => window.heardHere).catch(() => null);
+    if (heard?.length) console.log(`     the microphone heard: ${JSON.stringify(heard)}`);
+  }
 }
 const mind = (p) => p.locator('.talk[data-ready="true"]').waitFor({ timeout: 240000 });
 const count = async (p) => Number(await p.locator('.talk').getAttribute('data-count'));
@@ -81,7 +90,7 @@ const answer = async (p, n = 1, timeout = 90000) => {
 };
 const type = async (p, text, n) => { await p.locator('.dock input').fill(text); await p.keyboard.press('Enter'); return answer(p, n); };
 
-let s = await open(microphone('sum-en.wav'));
+s = await open(microphone('sum-en.wav'));
 await step('first visit: asks before copying anything', async () => {
   await s.page.locator('.setup .primary').waitFor({ timeout: 90000 });
   await s.page.screenshot({ path: join(out, '01-setup.png') });

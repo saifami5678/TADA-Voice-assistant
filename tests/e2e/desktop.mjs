@@ -7,6 +7,7 @@
  */
 import { _electron } from 'playwright-core';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -17,19 +18,23 @@ const out = join(root, 'tests/e2e/out');
 mkdirSync(out, { recursive: true });
 const packaged = process.argv[2];
 const linux = process.platform === 'linux';
+const mac = process.platform === 'darwin';
+/** Windows and macOS have no pretend home folders, so there the file part only runs on GitHub's own machines, which are thrown away afterwards. */
+const files = linux || !!process.env.GITHUB_ACTIONS;
 
 // A pretend home folder, so the test never touches yours.
 const home = mkdtempSync(join(tmpdir(), 'tada-home-'));
 for (const d of ['Documents', 'Downloads', 'Desktop', 'Pictures', 'Music', 'Videos', '.config', '.local/share/applications']) mkdirSync(join(home, d), { recursive: true });
 writeFileSync(join(home, '.config/user-dirs.dirs'), ['DOCUMENTS:Documents', 'DOWNLOAD:Downloads', 'DESKTOP:Desktop', 'PICTURES:Pictures', 'MUSIC:Music', 'VIDEOS:Videos'].map((x) => { const [k, v] = x.split(':'); return `XDG_${k}_DIR="$HOME/${v}"`; }).join('\n'));
-writeFileSync(join(home, 'Documents/History essay Great Fire.txt'), `The causes of the Great Fire of London\n\nThe fire began on 2 September 1666 in Thomas Farriner's bakery on Pudding Lane. A strong east wind and a dry summer helped it to spread.\n\nHouses were built of wood and stood very close together. The Lord Mayor was slow to order houses to be pulled down.\n\nThe fire burned for four days and destroyed 13,200 houses and 87 churches. Christopher Wren later rebuilt St Paul's Cathedral.\n`);
+const essay = `The causes of the Great Fire of London\n\nThe fire began on 2 September 1666 in Thomas Farriner's bakery on Pudding Lane. A strong east wind and a dry summer helped it to spread.\n\nHouses were built of wood and stood very close together. The Lord Mayor was slow to order houses to be pulled down.\n\nThe fire burned for four days and destroyed 13,200 houses and 87 churches. Christopher Wren later rebuilt St Paul's Cathedral.\n`;
+writeFileSync(join(home, 'Documents/History essay Great Fire.txt'), essay);
 writeFileSync(join(home, 'Downloads/timetable.txt'), 'Monday: maths, science, art');
 writeFileSync(join(home, '.local/share/applications/paintbox.desktop'), `[Desktop Entry]\nType=Application\nName=Paint Box\nExec=touch ${join(home, 'paintbox-was-opened')}\n`);
 
 const web = await site();
 const t = Date.now();
-const flags = ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'tada-desktop-'))}`];
-const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, '.config'), XDG_DATA_HOME: join(home, '.local/share') };
+const flags = [...(linux ? ['--no-sandbox'] : []), '--autoplay-policy=no-user-gesture-required', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'tada-desktop-'))}`];
+const env = linux ? { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, '.config'), XDG_DATA_HOME: join(home, '.local/share') } : process.env;
 const app = await _electron.launch(packaged ? { executablePath: packaged, args: flags, env } : { args: [...flags, root], cwd: root, env });
 const page = await app.firstWindow();
 page.on('pageerror', (e) => console.log('page error:', e.message));
@@ -44,6 +49,8 @@ const picture = async (name) => {
   const b64 = await app.evaluate(async ({ desktopCapturer, screen }) => (await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: screen.getPrimaryDisplay().size }))[0].thumbnail.toPNG().toString('base64'));
   writeFileSync(join(out, name), Buffer.from(b64, 'base64'));
 };
+/** macOS only lets a program look at the screen after a person allows it, and nobody is there to do that in a test. */
+const look = (name) => (mac ? Promise.resolve() : picture(name));
 const words = () => page.locator('.side.tada .line').evaluate((e) => { const c = e.cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent.trim(); });
 const ask = async (q, ms = 90000) => {
   const n = Number(await page.locator('.talk').getAttribute('data-count'));
@@ -71,7 +78,7 @@ assert.ok(Math.abs(view.x - fits.x) < 2 && Math.abs(view.width - fits.width) < 2
 assert.match(await ask('type octopus in the search box and press enter'), /Results for octopus/);
 assert.ok(web.seen.includes('GET /search?q=octopus'));
 assert.match(await ask('click articles'), /lighthouse keepers/);
-await page.waitForTimeout(600); await picture('desktop-web.png');
+await page.waitForTimeout(600); await look('desktop-web.png');
 assert.match(await ask('who built the lighthouse according to this page?'), /Lindqvist/);
 await ask('summarize this page');
 assert.match(await ask('read this page aloud'), /Reading/);
@@ -89,18 +96,24 @@ assert.ok(web.seen.includes('POST /buy'));
 await ask('go back');
 assert.match(await ask('type hunter2 in the password box'), /yourself/);
 await ask('show numbers');
-await page.waitForTimeout(400); await picture('desktop-numbers.png');
+await page.waitForTimeout(400); await look('desktop-numbers.png');
 console.log('✓ asks before anything that buys, and stays out of password boxes');
 await ask('close the browser');
 assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.length) <= 1, true);
 
 // ---------- apps and files ----------
-if (linux) {
-  assert.match(await ask('open paint box'), /May I open apps/);
-  assert.match(await yes(), /Opening Paint Box/);
-  await page.waitForTimeout(800);
-  assert.ok(existsSync(join(home, 'paintbox-was-opened')));
+if (files) {
+  const [want, running] = linux ? ['paint box', () => existsSync(join(home, 'paintbox-was-opened'))]
+    : mac ? ['calculator', () => spawnSync('pgrep', ['-x', 'Calculator']).status === 0]
+      : ['notepad', () => /notepad/i.test(spawnSync('tasklist', { encoding: 'utf8' }).stdout)];
+  assert.match(await ask(`open ${want}`), /May I open apps/);
+  assert.ok(!running());
+  assert.match(await yes(), new RegExp(`Opening ${want}`, 'i'));
+  for (let i = 0; i < 40 && !running(); i++) await page.waitForTimeout(250);
+  assert.ok(running(), `${want} is running`);
   console.log('✓ opens an installed app');
+  const at = linux ? { documents: join(home, 'Documents'), pictures: join(home, 'Pictures') } : await app.evaluate(({ app: a }) => ({ documents: a.getPath('documents'), pictures: a.getPath('pictures') }));
+  if (!linux) { mkdirSync(at.documents, { recursive: true }); writeFileSync(join(at.documents, 'History essay Great Fire.txt'), essay); }
   assert.match(await ask('find my history essay'), /May I find, read and save files/);
   assert.match(await yes(), /History essay Great Fire/);
   await page.waitForTimeout(300); await page.screenshot({ path: join(out, 'desktop-files.png') });
@@ -108,9 +121,9 @@ if (linux) {
   assert.match(await ask('when did the fire start according to this document?'), /1666|September/);
   await page.screenshot({ path: join(out, 'desktop-document.png') });
   assert.match(await ask('save that as fire notes'), /Saved as fire notes/i);
-  assert.match(readFileSync(join(home, 'Documents/Tada', readdirSync(join(home, 'Documents/Tada'))[0]), 'utf8'), /1666|September/);
+  assert.match(readFileSync(join(at.documents, 'Tada', readdirSync(join(at.documents, 'Tada'))[0]), 'utf8'), /1666|September/);
   await ask('take a screenshot');
-  assert.equal(readdirSync(join(home, 'Pictures/Tada')).length, 1);
+  if (!mac) assert.equal(readdirSync(join(at.pictures, 'Tada')).length, 1);
   await ask('how much storage do I have left');
   console.log('✓ finds, reads, answers from and saves files');
 }
