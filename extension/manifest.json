@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Tada Link",
+  "version": "1.0.0",
+  "description": "Lets Tada work in this browser when you ask it to. Off until you press its button. Sends nothing anywhere.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtuG6/KmgX+j/iHq5GsVyX9xtHBw2N6RbYJXg7/zm2VIUHrujcrCRY4Y0/vjuleZWFQKRKwvAwPn1CEnL6J0aeS6IQT7m8GshpP60s8ZMcWxvpHKbEXXmDG0TRzpUVBDBI5AhilmO5B3i+gF5kkpl07G7kql9S2XrIyDNWKD8VYwJyreOmuyqGSri/k3yq5ygRIfbBzUayPMKzRpWxeM3iJ3sZLJjTZ1N/EwQIbCRQp0Q19DZ6ZiwZLxE8z1gmzoxiWHQoPHZeMyHmRoAacA1eGlvkk6rVqF8V3R3PzHxysK60yZbq4pBpp3sbscn/bIv8HqESdjrUWpyhanIDKht+QIDAQAB",
+  "minimum_chrome_version": "120",
+  "permissions": ["scripting", "storage", "tabs"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "externally_connectable": { "matches": ["https://saifami5678.github.io/*", "http://localhost/*", "http://127.0.0.1/*"] },
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_title": "Tada Link is off. Press to let Tada work in this browser.", "default_icon": { "16": "icon-32.png", "32": "icon-32.png" } },
+  "icons": { "32": "icon-32.png", "128": "icon-128.png" }
+}

@@ -1,0 +1,53 @@
+# Tests Tada and publishes the web version to GitHub Pages.
+# One-time setup: Settings > Pages > Build and deployment > Source: GitHub Actions.
+name: Web
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
+      - run: npm run verify-models
+      - run: npm test
+      - run: npm run build
+      - run: npm run test:e2e
+      - run: xvfb-run -a -s '-screen 0 1440x920x24' npm run test:link
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with: { name: screenshots, path: tests/e2e/out }
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with: { path: dist }
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - name: Check the one setting this needs
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          kind=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null || echo off)
+          if [ "$kind" != workflow ]; then
+            echo "::error title=One setting to change::Open Settings, then Pages. Under Build and deployment, change Source to GitHub Actions. Then come back here and press Re-run failed jobs. (It is '$kind' now.)"
+            exit 1
+          fi
+      - uses: actions/configure-pages@v6
+      - id: deploy
+        uses: actions/deploy-pages@v5
+        with: { timeout: 1200000 }

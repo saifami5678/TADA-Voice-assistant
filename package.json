@@ -1,0 +1,113 @@
+{
+  "name": "tada-voice-assistant",
+  "version": "2.0.0",
+  "private": true,
+  "description": "TADA, a voice assistant that listens, thinks and speaks entirely on your own device. No API keys, no servers.",
+  "author": "saifami5678",
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "start": "vite preview --port 4173",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "test:desktop": "node tests/e2e/desktop.mjs",
+    "test:link": "node tests/e2e/link.mjs",
+    "verify-models": "node tools/verify-models.mjs",
+    "desktop": "npm run build && electron .",
+    "dist:win": "npm run build && electron-builder --win --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:linux": "npm run build && electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "@fontsource-variable/saira": "^6.0.2",
+    "@fontsource/andika": "6.0.2",
+    "@preact/preset-vite": "2.10.6",
+    "@preact/signals": "2.12.0",
+    "@types/node": "26.6.12",
+    "@wllama/wllama": "4.1.0",
+    "@wllama/wllama-compat": "4.1.0",
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "onnxruntime-web": "1.31.1",
+    "pdfjs-dist": "^6.5.438",
+    "playwright-core": "1.66.1",
+    "preact": "11.3.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "build": {
+    "appId": "io.github.saifami5678.tada",
+    "productName": "Tada",
+    "artifactName": "Tada-${version}-${os}-${arch}.${ext}",
+    "compression": "store",
+    "directories": {
+      "output": "release",
+      "buildResources": "desktop"
+    },
+    "files": [
+      "desktop/*.cjs",
+      "desktop/page-agent.js",
+      "desktop/icon.png",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "dist",
+        "to": "web",
+        "filter": [
+          "**/*",
+          "!sw.js"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "desktop/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "differentialPackage": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "desktop/icon.png",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Tada listens so that you can talk to it. The sound never leaves this Mac."
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "icon": "desktop/icon.png",
+      "maintainer": "saifami5678",
+      "synopsis": "A voice assistant that works offline",
+      "executableName": "tada"
+    }
+  }
+}
