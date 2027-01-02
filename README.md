@@ -129,7 +129,7 @@ tools             rebuilds the model parts, the knowledge files and these pictur
 src/tada_language the original Python pronunciation module
 ```
 
-**To publish a new version:** change `version` in `package.json`, then push a tag with the same number, such as `v2.2.0`. GitHub builds and installs Tada on Windows, macOS and Linux. When all three pass, the download links above give the new version. The website follows `main` by itself.
+**To publish a new version:** change `version` in `package.json`. Then open the [Desktop workflow](https://github.com/saifami5678/TADA-Voice-assistant/actions/workflows/desktop.yml), press **Run workflow**, tick **Publish**, and run it. GitHub builds and installs Tada on Windows, macOS and Linux. When all three pass, the download links above give the new version. The website follows `main` by itself.
 
 **To add a fact**, edit `tools/notes/en.tsv` or `tools/notes/ja.tsv` and run `tools/build-data.py`. [docs/MODELS.md](docs/MODELS.md) says where every model and data file came from.
 </details>

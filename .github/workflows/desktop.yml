@@ -1,12 +1,18 @@
 # Builds the installers for Windows, macOS and Linux, installs each one the way a
 # person would, and tries out the installed copy.
 #
-# To publish a new version: change "version" in package.json, then push a tag with
-# the same number, such as v2.1.0. When all three systems pass, the downloads on the
-# README change to the new version by themselves.
+# To publish a new version: change "version" in package.json. Then open the Actions tab,
+# choose Desktop, press "Run workflow", tick "Publish", and run it. When all three
+# systems pass, the downloads on the README change to the new version by themselves.
+# Pushing a tag with the same number, such as v2.1.0, does the same.
 name: Desktop
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish: put the finished downloads on the public Releases page'
+        type: boolean
+        default: false
   push:
     tags: ['v*']
   pull_request:
@@ -84,15 +90,20 @@ jobs:
           retention-days: 7
 
   publish:
-    # Only a version tag is published, and only when every system has passed.
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Only when a person asked for it, and only when every system has passed.
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
     needs: build
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v7
-      - name: Check that the tag and the app agree
-        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - name: Check the version
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$version" ]; then echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $version."; exit 1; fi
+          if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "::error title=Already published::$version is public already. Raise \"version\" in package.json first."; exit 1; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v7
         with: { pattern: 'Tada-*', path: files, merge-multiple: true }
       - name: Publish the downloads
@@ -101,4 +112,4 @@ jobs:
           cd files
           test "$(ls | wc -l)" = 5
           sha256sum Tada-* | tee SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" Tada-* SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "Tada ${GITHUB_REF_NAME#v}" --notes-file ../docs/RELEASE.md
+          gh release create "$VERSION" Tada-* SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Tada ${VERSION#v}" --notes-file ../docs/RELEASE.md
