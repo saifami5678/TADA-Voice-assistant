@@ -22,7 +22,7 @@ function Rail({ tab, go, openSettings }: { tab: Tab; go(t: Tab): void; openSetti
   const now = titleOf(turns.value);
   return (
     <>
-      <button class="new" onClick={() => { tada.stop(); newThread(); go('talk'); }}><Plus /><span>{t('newChat')}</span></button>
+      <button class="new" title={t('newChat')} aria-label={t('newChat')} onClick={() => { tada.stop(); newThread(); go('talk'); }}><Plus /><span>{t('newChat')}</span></button>
       <div class="threads">
         {threads.value.length > 4 && <input type="search" value={find} onInput={(e) => setFind(e.currentTarget.value)} placeholder={t('findChat')} aria-label={t('findChat')} />}
         {now && !q && <button class="thread" aria-current={tab === 'talk' ? 'true' : undefined} onClick={() => go('talk')}><span>{now}</span></button>}
@@ -34,9 +34,9 @@ function Rail({ tab, go, openSettings }: { tab: Tab; go(t: Tab): void; openSetti
         ))}
       </div>
       <nav aria-label={t('tools')}>
-        {TOOLS.map(([id, Icon]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><Icon /><span>{t(id)}</span></button>)}
-        <button aria-pressed={workspace.value !== null} onClick={() => { workspace.value = workspace.value ? null : 'browser'; go('talk'); }}><Panel /><span>{t('work')}</span></button>
-        <button onClick={openSettings}><Gear /><span>{t('settings')}</span></button>
+        {TOOLS.map(([id, Icon]) => <button key={id} title={t(id)} aria-label={t(id)} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><Icon /><span>{t(id)}</span></button>)}
+        <button title={t('work')} aria-label={t('work')} aria-pressed={workspace.value !== null} onClick={() => { workspace.value = workspace.value ? null : 'browser'; go('talk'); }}><Panel /><span>{t('work')}</span></button>
+        <button title={t('settings')} aria-label={t('settings')} onClick={openSettings}><Gear /><span>{t('settings')}</span></button>
       </nav>
     </>
   );

@@ -57,6 +57,7 @@ div.thread .icon { position: absolute; inset: 4px 0 auto auto; width: 36px; min-
 
 /* ---------- face to face: Tada across the table at the top left, you at the bottom right ---------- */
 .talk { display: grid; grid-template-rows: auto minmax(0, max-content) minmax(clamp(6.5rem, 27dvh, 20rem), 1fr) auto auto auto auto; grid-template-columns: minmax(0, 1fr); min-height: 0; position: relative; overflow: hidden; isolation: isolate; }
+.talk:has(.setup) { grid-template-rows: auto minmax(0, max-content) minmax(0, 1fr) auto auto auto auto; }
 .bar { display: flex; align-items: center; gap: 1.25rem; padding: max(.7rem, env(safe-area-inset-top)) var(--gutter) 0; min-height: 3.6rem; }
 .bar .status { margin-right: auto; color: var(--soft); }
 .talk[data-phase="listening"] .status, .talk[data-phase="hearing"] .status { color: var(--human); }

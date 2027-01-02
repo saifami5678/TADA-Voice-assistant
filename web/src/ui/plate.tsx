@@ -131,11 +131,12 @@ export function Plate() {
       if (now - looked > 160) {
         looked = now;
         const gap = el.parentElement!.querySelector('.gap')?.getBoundingClientRect(); const own = el.getBoundingClientRect();
-        if (gap) { aim.x = gap.x + gap.width / 2 - own.x; aim.y = gap.y + gap.height / 2 - own.y; aim.w = Math.max(150, Math.min(gap.width * 0.92, gap.height * 1.86)); }
+        if (gap) { aim.x = gap.x + gap.width / 2 - own.x; aim.y = gap.y + gap.height / 2 - own.y; aim.w = gap.height < 90 ? 0 : Math.max(150, Math.min(gap.width * 0.92, gap.height * 1.86)); }
         if (!seat.w) Object.assign(seat, aim);
       }
       const glide = calm ? 1 : 1 - Math.exp(-dt * 4);
       seat.x += (aim.x - seat.x) * glide; seat.y += (aim.y - seat.y) * glide; seat.w += (aim.w - seat.w) * glide;
+      if (seat.w < 20) return; // no room for it: the words come first
       // Seen from this height the plate is 0.846 wide and its middle sits 0.07 below the line of sight.
       const scale = seat.w / 0.846;
       g.uniform2f(u.size, (2 * scale) / el.clientWidth, (2 * scale) / el.clientHeight);

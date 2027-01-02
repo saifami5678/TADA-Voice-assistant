@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "start": "vite preview --port 4173",
     "test": "vitest run",
-    "test:e2e": "node tests/e2e/run.mjs",
+    "test:e2e": "node tests/e2e/run.mjs && node tests/e2e/noworker.mjs",
     "test:desktop": "node tests/e2e/desktop.mjs",
     "test:link": "node tests/e2e/link.mjs",
     "verify-models": "node tools/verify-models.mjs",
