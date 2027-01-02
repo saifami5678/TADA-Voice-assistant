@@ -85,10 +85,15 @@ async function inPage(op, args) {
 
 // ---------- apps ----------
 
-const run = (file, args) => new Promise((ok, no) => execFile(file, args, { windowsHide: true, maxBuffer: 16e6, timeout: 15000 }, (e, out) => (e ? no(e) : ok(out))));
-let known; let knownAt = 0;
-async function listApps() {
-  if (known && Date.now() - knownAt < 300000) return known;
+const run = (file, args) => new Promise((ok, no) => execFile(file, args, { windowsHide: true, maxBuffer: 16e6, timeout: 60000 }, (e, out) => (e ? no(e) : ok(out))));
+let known; let knownAt = 0; let looking;
+/** Windows can need half a minute for this the first time, so several askers share one look. */
+function listApps() {
+  if (known && Date.now() - knownAt < 300000) return Promise.resolve(known);
+  looking ??= readApps().finally(() => { looking = undefined; });
+  return looking;
+}
+async function readApps() {
   let apps = [];
   if (process.platform === 'win32') {
     const out = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress']);
