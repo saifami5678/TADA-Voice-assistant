@@ -25,7 +25,8 @@ function offline(): Plugin {
         return statSync(p).isDirectory() ? walk(p) : [p];
       });
       const files = walk(out).map((p) => relative(out, p).split(sep).join('/'))
-        .filter((p) => p !== 'sw.js' && !/^models\/.*\.bin$/.test(p));
+        .filter((p) => p !== 'sw.js' && !/^(screen-|social)/.test(p) && // pictures for shops and link previews are not part of the app
+           !/^models\/.*\.bin$/.test(p));
       const hash = createHash('sha256');
       for (const f of files) hash.update(f).update(readFileSync(join(out, f)));
       const sw = join(out, 'sw.js');

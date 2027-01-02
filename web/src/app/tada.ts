@@ -8,14 +8,14 @@ import { Skills } from '../brain/skills';
 import { approval, Hands, type Outcome } from '../hands/hands';
 import { doc } from '../hands/desk';
 import { page } from '../hands/reach';
-import { gist, relevant } from '../hands/passages';
+import { gist, lead, pick, relevant, sentences } from '../hands/passages';
 import { understand, yesNo } from '../hands/understand';
 import type { Doc } from '../hands/documents';
 import { Sentences, canSpeak, chunks, guessLanguage, plain } from '../lib/speakable';
 import { defaults } from '../lib/endpoint';
 import { afterName } from '../lib/name';
 import { dropOldParts, groupSizes, hasGroup, isDesktop, loadGroup, type GroupId } from '../lib/store';
-import { brainInfo, caption, list, notes, parts, phase, problem, ready, met, newThread, saying, set, setPart, settings, setup, timers, titleOf, turns, type Turn } from './state';
+import { brainInfo, caption, list, met, newThread, notes, parts, phase, problem, ready, saying, set, setPart, settings, setup, space, timeLeft, timers, titleOf, turns, usable, type Turn } from './state';
 import { aboutThis, fromDocument, history, lookupQuery, system, wantsFacts, wantsWholeNote, withNotes } from './prompt';
 import { loadCustomBrain } from './custom-brain';
 import { Sound } from './audio';
@@ -93,17 +93,21 @@ class Tada {
     try {
       const sizes = await groupSizes();
       for (const id of Object.keys(sizes) as GroupId[]) setPart(id, { total: sizes[id] });
-      const have = await Promise.all((['ears', 'voice', 'brain'] as const).map(hasGroup));
+      const [ears, voice, brain] = await Promise.all((['ears', 'voice', 'brain'] as const).map(hasGroup));
       const go = sessionStorage.getItem('tada.go');
       sessionStorage.removeItem('tada.go');
-      if (have.every(Boolean) || go) await this.install();
+      const room = await navigator.storage?.estimate?.().catch(() => null);
+      if (room?.quota) space.value = Math.max(0, room.quota - (room.usage ?? 0));
+      // What is here is started at once. Nothing large is copied without being asked for.
+      if (go) await this.install();
+      else if (ears && voice) await this.install(brain);
       else setup.value = 'needed';
       void dropOldParts().catch(() => {});
     } catch (e) { setup.value = 'needed'; problem.value = String((e as Error).message); }
   }
 
-  /** Copies what is missing, then starts the three engines one after another. */
-  async install(): Promise<void> {
+  /** Copies what is missing, then starts the engines one after another. People can talk as soon as hearing and voice are there. */
+  async install(mind = !settings.value.light): Promise<void> {
     setup.value = 'running';
     problem.value = null;
     sessionStorage.setItem('tada.go', '1'); // if the page reloads now, it carries on by itself
@@ -111,21 +115,39 @@ class Tada {
     sessionStorage.removeItem('tada.go');
     await navigator.storage?.persist?.().catch(() => false);
     const threads = cores <= 4 ? cores : Math.min(6, Math.ceil(cores / 2));
+    // How long it will take, judged by the last seconds of real copying.
+    const pace = { at: 0, bytes: 0, rate: 0, looks: 0 };
+    const earlier: Partial<Record<GroupId, number>> = {};
+    const judge = (id: GroupId, copied: number) => {
+      earlier[id] = copied;
+      const now = performance.now();
+      const bytes = Object.values(earlier).reduce((a, b) => a + b, 0);
+      if (!pace.at || bytes < pace.bytes) { pace.at = now; pace.bytes = bytes; return; }
+      if (now - pace.at < 1000) return;
+      const rate = (bytes - pace.bytes) / (now - pace.at);
+      pace.rate = pace.rate ? pace.rate * 0.75 + rate * 0.25 : rate;
+      pace.at = now; pace.bytes = bytes;
+      const rest = (['ears', 'voice', ...(mind ? ['brain'] : [])] as GroupId[]).reduce((a, g) => a + (parts.value[g].total - parts.value[g].done), 0);
+      timeLeft.value = ++pace.looks >= 3 && pace.rate > 0 ? rest / pace.rate / 1000 : null; // the first guesses are wild
+    };
     const start = async (id: GroupId, run: (files: Record<string, Blob>) => Promise<void>) => {
       if (parts.value[id].status === 'ready') return;
+      let copying = true;
       try {
         setPart(id, { status: 'copying', error: undefined });
         let shown = 0;
-        const files = await loadGroup(id, (done, total) => {
-          if (performance.now() - shown > 80 || done === total) { shown = performance.now(); setPart(id, { done, total }); }
+        const files = await loadGroup(id, (done, total, copied) => {
+          if (performance.now() - shown > 80 || done === total) { shown = performance.now(); setPart(id, { done, total }); if (copied) judge(id, copied); }
         });
+        copying = false;
+        pace.at = 0; // starting up is not copying
         setPart(id, { status: 'starting' });
         await run(files);
         setPart(id, { status: 'ready' });
       } catch (e) {
         console.error(e);
         const full = (e as Error).name === 'StorageFullError';
-        setPart(id, { status: 'failed', error: full ? t('storageFull') : String((e as Error).message ?? e) });
+        setPart(id, { status: 'failed', error: full ? t('storageFull') : copying ? t('copyFailed') : String((e as Error).message ?? e) });
       }
     };
     await start('ears', (f) => this.ears.load(f, threads));
@@ -133,7 +155,8 @@ class Tada {
       await this.voice.load(f, threads);
       await this.say('Ready when you are.', 'en'); // also measures how fast this device speaks
     });
-    await start('brain', async (f) => {
+    if (usable.value) met.value = true;
+    if (mind && usable.value) await start('brain', async (f) => {
       const own = await loadCustomBrain();
       await this.startBrain(own ?? f['qwen3-0.6b-q4_k_m.gguf'], !!own).catch(async (e) => {
         if (!own) throw e;
@@ -142,9 +165,12 @@ class Tada {
       });
       await this.warmUp().catch(() => {});
     });
-    setup.value = Object.values(parts.value).every((p) => p.status === 'ready') ? 'done' : 'needed';
-    if (setup.value === 'done') met.value = true;
+    timeLeft.value = null;
+    setup.value = usable.value && (ready('brain') || !mind) ? 'done' : 'needed';
   }
+
+  /** Gets the mind later, after starting without it. */
+  async addMind(): Promise<void> { set('light', false); await this.install(true); }
 
   async startBrain(model: Blob, custom: boolean): Promise<void> {
     await this.brain.load(model, { threads: cores <= 4 ? cores : Math.min(8, Math.round(cores * 0.75)), context: phone || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 8 ? 2048 : 4096, useGpu: settings.value.gpu });
@@ -320,12 +346,6 @@ class Tada {
         if (abort.signal.aborted) return;
         if (d) { await this.discuss(d, text, false, lang, me.id, update, abort.signal); return; }
       }
-      if (!ready('brain')) {
-        const say = lang === 'ja' ? 'まだ考える準備をしています。もう少し待ってください。' : 'My thinking part is still starting. Give me a moment and ask again.';
-        update({ text: say, done: true });
-        await this.speakAll([say], lang, me.id, abort.signal);
-        return;
-      }
       const replyLang = settings.value.reply === 'auto' ? lang : settings.value.reply;
       update({ lang: replyLang });
       let found: Awaited<ReturnType<Knowledge['search']>> = [];
@@ -346,6 +366,15 @@ class Tada {
         if (found.length && !note && !found[0].own) update({ source: found[0].title });
       }
       lap(`looked up ${found.map((f) => f.title).join(', ') || 'nothing'}`);
+      if (!ready('brain')) {
+        // Without the mind, the notes speak for themselves, in the language they are written in.
+        const note = found[0];
+        const own = note && (note.score === 99 ? 'ja' : 'en') === replyLang ? (note.own || note.score === 99 ? note.text : lead(note.text, text)) : '';
+        const say = own || this.mindless(replyLang);
+        update({ text: say, done: true, ...(own ? {} : { source: undefined }) });
+        await this.speakAll(chunks(say, replyLang), replyLang, me.id, abort.signal);
+        return;
+      }
       const messages = [
         { role: 'system' as const, content: system(replyLang, new Date(), notes.value) },
         // A question that stands on its own, with notes to answer it, is quicker and clearer without the earlier chat.
@@ -360,6 +389,13 @@ class Tada {
     } finally {
       if (this.abort === abort) { this.abort = undefined; if (!this.sound.busy) this.settle(); }
     }
+  }
+
+  /** What to say when only the language model could answer, and it is not there. */
+  private mindless(lang: string): string {
+    const coming = parts.value.brain.status === 'copying' || parts.value.brain.status === 'starting';
+    if (lang === 'ja') return coming ? '考える力がまだ届いていません。届いたらもう一度聞いてください。それまでも、計算、タイマー、リスト、調べものはできます。' : 'それには考える力が必要ですが、この端末にはまだありません。設定から追加できます。計算、タイマー、リスト、調べものはいまでもできます。';
+    return coming ? 'My mind is still on its way, so ask me that again in a little while. Until then I can do sums, set timers, keep lists and look things up.' : 'I need my mind for that, and it is not on this device yet. You can add it in Settings. I can still do sums, set timers, keep lists and look things up.';
   }
 
   /** Writes an answer with the language model and speaks it sentence by sentence as it grows. */
@@ -411,9 +447,13 @@ class Tada {
   private async discuss(d: Doc, asked: string, summary: boolean, lang: string, turn: number, update: (p: Partial<Turn>) => void, signal: AbortSignal): Promise<void> {
     const reply = settings.value.reply === 'auto' ? lang : settings.value.reply;
     if (!ready('brain')) {
-      const say = reply === 'ja' ? 'まだ考える準備をしています。もう少し待ってください。' : 'My thinking part is still starting. Give me a moment and ask again.';
-      update({ text: say, done: true });
-      await this.speakAll([say], reply, turn, signal);
+      // Without the mind, the text's own sentences are the answer.
+      this.quotes.add(turn);
+      const own = (summary ? gist(d.text, 420) : pick(sentences(d.text), asked, 2).join(' ')).replace(/\s*\n+\s*/g, ' ').trim();
+      const say = own || (reply === 'ja' ? 'その答えになる文は見つかりませんでした。' : 'I could not find a sentence in it that answers that.');
+      const l = guessLanguage(say, reply);
+      update({ text: say, lang: l, from: d.title, done: true });
+      await this.speakAll(chunks(say, l), l, turn, signal);
       return;
     }
     const room = this.takeTurns || phone ? 1100 : 2400;

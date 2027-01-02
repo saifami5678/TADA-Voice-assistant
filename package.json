@@ -1,6 +1,6 @@
 {
   "name": "tada-voice-assistant",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "TADA, a voice assistant that listens, thinks and speaks entirely on your own device. No API keys, no servers.",
   "author": "saifami5678",
@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "start": "vite preview --port 4173",
     "test": "vitest run",
-    "test:e2e": "node tests/e2e/run.mjs && node tests/e2e/noworker.mjs",
+    "test:e2e": "node tests/e2e/run.mjs && node tests/e2e/start.mjs && node tests/e2e/noworker.mjs",
     "test:desktop": "node tests/e2e/desktop.mjs",
     "test:link": "node tests/e2e/link.mjs",
     "verify-models": "node tools/verify-models.mjs",
@@ -80,7 +80,8 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "differentialPackage": false
+      "differentialPackage": false,
+      "artifactName": "Tada-Windows.${ext}"
     },
     "mac": {
       "target": [
@@ -96,7 +97,9 @@
       "icon": "desktop/icon.png",
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Tada listens so that you can talk to it. The sound never leaves this Mac."
-      }
+      },
+      "identity": "-",
+      "hardenedRuntime": false
     },
     "linux": {
       "target": [
@@ -108,6 +111,15 @@
       "maintainer": "saifami5678",
       "synopsis": "A voice assistant that works offline",
       "executableName": "tada"
+    },
+    "dmg": {
+      "artifactName": "Tada-Mac-${arch}.${ext}"
+    },
+    "appImage": {
+      "artifactName": "Tada-Linux.${ext}"
+    },
+    "deb": {
+      "artifactName": "Tada-Linux.${ext}"
     }
   }
 }

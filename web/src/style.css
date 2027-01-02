@@ -120,14 +120,18 @@ div.thread .icon { position: absolute; inset: 4px 0 auto auto; width: 36px; min-
 .setup li { display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; }
 .setup .amount { color: var(--soft); font-variant-numeric: tabular-nums; }
 .setup li progress, .setup li .error { grid-column: 1 / -1; }
-.setup .hint { margin-top: .6rem; }
+.setup .hint { margin-top: .6rem; } .setup .error { margin-bottom: .9rem; }
+.setup .name small { display: inline; margin-left: .3em; }
+.setup .actions .quiet { padding: 0 .5rem; }
+.arriving { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; color: var(--soft); } .arriving p { flex: 1 1 16rem; } .arriving p span { font-variant-numeric: tabular-nums; white-space: nowrap; } .arriving progress { flex: 1 1 100%; margin: 0; height: 3px; }
+.arriving .actions > button:not(.quiet) { min-height: 42px; color: var(--ink); }
 progress { appearance: none; width: 100%; height: 4px; border: 0; background: var(--rule); margin-top: .25rem; }
 progress::-webkit-progress-bar { background: var(--rule); } progress::-webkit-progress-value { background: var(--machine); } progress::-moz-progress-bar { background: var(--machine); }
 .error { color: var(--error); } .hint { color: var(--soft); }
 
 /* ---------- buttons and fields ---------- */
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-.actions > button:not(.quiet), .sheet > button:not(.quiet), .field > button, .choice > button, .primary { display: inline-flex; align-items: center; min-height: 46px; padding: 0 1.15rem; border-radius: 8px; border: 0; background: var(--raised); text-decoration: none; }
+.actions > button:not(.quiet), .sheet > button:not(.quiet), .field > button, .choice > button, .primary, a.button { display: inline-flex; align-items: center; gap: .5rem; min-height: 46px; padding: 0 1.15rem; border-radius: 8px; border: 0; background: var(--raised); text-decoration: none; }
 .actions > button:not(.quiet):hover:not(:disabled), .sheet > button:not(.quiet):hover:not(:disabled) { background: var(--rule); }
 .actions > button.primary, .choice > .primary, .sheet > button.primary, .primary { background: var(--machine); color: var(--on); font-weight: 600; }
 .actions > button.primary:hover:not(:disabled) { background: var(--machine); }
@@ -142,6 +146,9 @@ input[type="range"] { accent-color: var(--machine); width: 100%; min-height: 46p
 small { display: block; color: var(--soft); font-size: .95rem; }
 .field { display: flex; flex-direction: column; gap: .5rem; align-items: flex-start; }
 .pair { display: flex; gap: .5rem; width: 100%; }
+
+a.button { color: var(--ink); } a.button:hover { background: var(--rule); } a.primary { color: var(--on); }
+.get > button, .get .actions { align-self: flex-start; } .get ol { max-width: none; } .get .done { color: var(--machine); }
 
 /* ---------- read aloud, transcribe, lists ---------- */
 .page { overflow-y: auto; padding: max(1.6rem, env(safe-area-inset-top)) var(--gutter) 2.5rem; display: flex; flex-direction: column; gap: 1rem; }

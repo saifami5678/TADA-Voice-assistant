@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { brainInfo, problem, ready, set, settings, type Power, type Settings } from '../app/state';
+import { brainInfo, parts, problem, ready, set, settings, usable, type Power, type Settings } from '../app/state';
 import { desktop, page } from '../hands/reach';
 import { tada } from '../app/tada';
 import { keepCustomBrain, looksLikeModel, removeCustomBrain } from '../app/custom-brain';
@@ -14,7 +14,7 @@ const Check = ({ k, children, hint }: { k: { [K in keyof Settings]: Settings[K] 
   <label class="check"><input type="checkbox" checked={settings.value[k]} onChange={(e) => set(k, e.currentTarget.checked)} /><span>{children}{hint && <small>{hint}</small>}</span></label>
 );
 
-export function SettingsDialog({ open, onClose, onInstall }: { open: boolean; onClose(): void; onInstall?: () => void }) {
+export function SettingsDialog({ open, onClose, onGet }: { open: boolean; onClose(): void; onGet?: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const pick = useRef<HTMLInputElement>(null);
   const [note, setNote] = useState('');
@@ -43,7 +43,7 @@ export function SettingsDialog({ open, onClose, onInstall }: { open: boolean; on
 
         <label>{t('appLanguage')}<select value={s.ui} onChange={(e) => set('ui', e.currentTarget.value as 'en')}><option value="en">English</option><option value="ja">日本語</option></select></label>
 
-        {onInstall && <button class="primary" onClick={onInstall}>{t('installApp')}</button>}
+        {onGet && <button class="primary" onClick={onGet}>{t('getApp')}</button>}
 
         <h3>{t('sMay')}</h3>
         <p class="hint">{t('sMayHint')}</p>
@@ -79,6 +79,7 @@ export function SettingsDialog({ open, onClose, onInstall }: { open: boolean; on
         <Check k="ipa">{t('showIpa')}</Check>
 
         <h3>{t('sDevice')}</h3>
+        {!isDesktop && usable.value && parts.value.brain.status === 'absent' && <div class="field"><span>{t('mindMissing')}</span><button onClick={() => { onClose(); void tada.addMind(); }}>{t('mindGet')} ({Math.round(parts.value.brain.total / 1e6)} MB)</button></div>}
         {brainInfo.value && <p>{brainInfo.value.name} {t('runsOn')} {brainInfo.value.gpu ? t('gpu') : t('cpu')}</p>}
         <Check k="calm">{t('calm')}</Check>
         <Check k="gpu" hint={t('restartNeeded')}>{t('useGpu')}</Check>

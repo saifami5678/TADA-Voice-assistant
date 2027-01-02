@@ -21,3 +21,4 @@ export const Panel = () => <P d="M4 5h16v14H4zM13 5v14" />;
 export const Speak = () => <P d="M5 5h14M5 10h14M5 15h6M15 14v6M18 16v2M21 15v4" />;
 export const Write = () => <P d="M4 9v6M8 6v12M12 9v6M16 12h5M16 16h3M16 8h5" />;
 export const List = () => <P d="M4 7l1.500 1.500L8 6M4 15l1.500 1.500L8 14M12 7h8M12 15h8" />;
+export const Down = () => <P d="M12 4v11M7 11l5 5 5-5M5 20h14" size={18} />;

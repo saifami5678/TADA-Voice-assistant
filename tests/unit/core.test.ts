@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { Endpointer, FRAME } from '../../web/src/lib/endpoint';
 import { FFT, Fbank, Resampler, resample, toWav } from '../../web/src/lib/dsp';
 import { Sentences, chunks, guessLanguage, plain, prepare } from '../../web/src/lib/speakable';
@@ -97,4 +98,16 @@ describe('the mouth map', () => {
   });
   test('silence has no vowel', () => expect(mouth(new Float32Array(2048), 48000)).toBeNull());
   test('stays on the chart', () => { for (const f1 of [100, 500, 2000]) for (const f2 of [300, 1500, 5000]) { const p = place(f1, f2); expect(p.x).toBeGreaterThanOrEqual(0); expect(p.x).toBeLessThanOrEqual(1); } });
+});
+
+test('every download in the app is one that the builder makes', async () => {
+  const made = `${readFileSync('.github/workflows/desktop.yml', 'utf8')}`;
+  const shown = /file: '([^']+)'/g;
+  const names = [...readFileSync('web/src/app/install.ts', 'utf8').matchAll(shown)].map((m) => m[1]);
+  expect(names).toHaveLength(5);
+  const guide = readFileSync('README.md', 'utf8') + readFileSync('docs/README.ja.md', 'utf8') + readFileSync('docs/RELEASE.md', 'utf8');
+  for (const n of names) {
+    expect(made).toContain(n.startsWith('Tada-Mac-Intel') ? 'Tada-Mac-Intel-chip.dmg' : n);
+    expect(guide.split(`releases/latest/download/${n}`).length, n).toBeGreaterThan(3);
+  }
 });

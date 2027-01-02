@@ -41,3 +41,16 @@ export function gist(text: string, budget: number): string {
   for (const r of ranked) { const s = r.s.slice(0, 420); if (used + s.length > budget) continue; keep.push({ ...r, s }); used += s.length; }
   return keep.sort((a, b) => a.i - b.i).map((r) => r.s).join(jp.test(text) ? '' : ' ');
 }
+
+/** Whole sentences that share the rarest words with the question, in the order they appear. Empty when none do. */
+export function pick(all: string[], question: string, most: number): string[] {
+  const sets = all.map((s) => new Set(terms(s)));
+  const want = [...new Set(terms(question))].map((w) => ({ w, n: sets.filter((s) => s.has(w)).length })).filter((x) => x.n);
+  return all.map((s, i) => ({ s, i, v: want.reduce((a, x) => a + (sets[i].has(x.w) ? Math.log(1 + all.length / x.n) : 0), 0) }))
+    .filter((x) => x.v > 0.9).sort((a, b) => b.v - a.v || a.i - b.i).slice(0, most).sort((a, b) => a.i - b.i).map((x) => x.s);
+}
+/** The opening of an encyclopedia article, and the sentence that fits the question best when the opening does not hold it. */
+export function lead(text: string, question: string): string {
+  const all = sentences(text);
+  return [...new Set([...all.slice(0, 2), ...pick(all, question, 1)])].join(' ').replace(/\s+/g, ' ').trim();
+}

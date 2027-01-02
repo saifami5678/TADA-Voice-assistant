@@ -33,6 +33,6 @@ async function check(name, { missing, ...options }) {
   await ctx.close(); await app.off();
 }
 await check('works in a browser that blocks the offline worker', { serviceWorkers: 'block' });
-await check('works when the offline worker cannot be installed', { missing: 'icon-180.png' });
+await check('works when the offline worker cannot be installed', { missing: /icon-180\.png$/ });
 console.log(bad ? `${bad} problem(s)` : 'All good.');
 process.exit(bad ? 1 : 0);

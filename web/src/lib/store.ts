@@ -68,11 +68,12 @@ export async function hasGroup(id: GroupId): Promise<boolean> {
 
 /** Copies the group onto this device if needed and returns its files. */
 export async function loadGroup(
-  id: GroupId, onProgress: (done: number, total: number) => void, signal?: AbortSignal,
+  id: GroupId, /** copied: bytes that really came over the network, not from this device. */ onProgress: (done: number, total: number, copied: number) => void, signal?: AbortSignal,
 ): Promise<Record<string, Blob>> {
   const g = (await getManifest()).groups.find((x) => x.id === id)!;
   let done = 0;
-  const tick = (n: number) => { done += n; onProgress(done, g.bytes); };
+  let copied = 0;
+  const tick = (n: number, here = false) => { done += n; if (!here) copied += n; onProgress(done, g.bytes, copied); };
   tick(0);
   const cache = isDesktop ? undefined : await caches.open(CACHE);
   const out: Record<string, Blob> = {};
@@ -83,7 +84,7 @@ export async function loadGroup(
       for (let job = queue.shift(); job; job = queue.shift()) {
         const { p, i } = job;
         const hit = await cache?.match(key(p));
-        if (hit) { blobs[i] = await hit.blob(); tick(p.bytes); continue; }
+        if (hit) { blobs[i] = await hit.blob(); tick(p.bytes, true); continue; }
         const data = await readPart(p, tick, signal);
         if (cache) {
           try {
