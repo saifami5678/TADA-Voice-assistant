@@ -8,7 +8,7 @@
 | **Linux, any** | [Tada-Linux.AppImage](https://github.com/saifami5678/TADA-Voice-assistant/releases/latest/download/Tada-Linux.AppImage) |
 | **Linux, Debian or Ubuntu** | [Tada-Linux.deb](https://github.com/saifami5678/TADA-Voice-assistant/releases/latest/download/Tada-Linux.deb) |
 
-Everything is inside the download, about 1.2 GB. Tada needs no account and no API key, and talks without the internet.
+Everything is inside the download, about 1 GB. Tada needs no account and no API key, and talks without the internet.
 
 On a phone, or to try it first: **[use Tada on the web](https://saifami5678.github.io/TADA-Voice-assistant/)**.
 

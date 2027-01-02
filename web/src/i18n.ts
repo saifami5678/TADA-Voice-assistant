@@ -35,7 +35,7 @@ const en = {
   getFirefox: 'This browser cannot install apps. You can add Tada to your bookmarks, open this page in Chrome or Edge, or get the desktop program below.',
   iosStep1: 'Open this page in Safari and press the Share button.', iosStep2: 'Choose Add to Home Screen.', iosStep3: 'Press Add. Tada is now on your home screen.', androidStep1: 'Open the browser menu (three dots).', androidStep2: 'Choose Install app, or Add to Home screen.',
   chromeStep1: 'Look for the install symbol at the right end of the address bar, or open the browser menu (three dots).', chromeStep2: 'Choose Install Tada. In Edge it is under More tools, then Apps.', safariStep1: 'Open the Share menu, or the File menu.', safariStep2: 'Choose Add to Dock.',
-  getDesktop: 'Or download the desktop program', getDesktopBody: 'This one can also open your apps, find your files and work on web pages for you. Everything is inside the download, about 1.2 GB.', getOthers: 'Other downloads:', getSource: 'The guide and the source code on GitHub',
+  getDesktop: 'Or download the desktop program', getDesktopBody: 'This one can also open your apps, find your files and work on web pages for you. Everything is inside the download, about 1 GB.', getOthers: 'Other downloads:', getSource: 'The guide and the source code on GitHub',
   warnWindows: 'Windows may say that it protected your PC, because Tada has no paid certificate. If you downloaded it from this link, press More info, then Run anyway.', warnMac: 'To see which chip your Mac has, open the Apple menu, then About This Mac. macOS blocks the first start, because Tada has no paid certificate. If you downloaded it from this link, open System Settings, then Privacy & Security, and press Open Anyway.', warnLinux: 'Make the AppImage executable before you open it. On Debian and Ubuntu, the .deb file is simpler.',
 };
 type Key = keyof typeof en;
@@ -74,7 +74,7 @@ const ja: Record<Key, string> = {
   getFirefox: 'このブラウザではアプリをインストールできません。ブックマークに追加するか、ChromeかEdgeでこのページを開くか、下のデスクトップ版をお使いください。',
   iosStep1: 'このページをSafariで開き、共有ボタンを押します。', iosStep2: '「ホーム画面に追加」を選びます。', iosStep3: '「追加」を押すと、ホーム画面にただが並びます。', androidStep1: 'ブラウザのメニュー（点が三つ）を開きます。', androidStep2: '「アプリをインストール」か「ホーム画面に追加」を選びます。',
   chromeStep1: 'アドレス欄の右端にあるインストールの印を押すか、ブラウザのメニュー（点が三つ）を開きます。', chromeStep2: '「Tadaをインストール」を選びます。Edgeでは「その他のツール」の「アプリ」にあります。', safariStep1: '共有メニューか、ファイルメニューを開きます。', safariStep2: '「Dockに追加」を選びます。',
-  getDesktop: 'デスクトップ版をダウンロード', getDesktopBody: 'アプリを開く、ファイルを探す、ウェブページで作業するといったことも任せられます。必要なものはすべて入っていて、約1.2GBです。', getOthers: '他のダウンロード：', getSource: 'GitHubの説明とソースコード',
+  getDesktop: 'デスクトップ版をダウンロード', getDesktopBody: 'アプリを開く、ファイルを探す、ウェブページで作業するといったことも任せられます。必要なものはすべて入っていて、約1GBです。', getOthers: '他のダウンロード：', getSource: 'GitHubの説明とソースコード',
   warnWindows: '有料の証明書がないため、「WindowsによってPCが保護されました」と出ることがあります。このリンクからダウンロードしたものなら、「詳細情報」、「実行」の順に押してください。', warnMac: 'チップの種類は、アップルメニューの「このMacについて」で確認できます。有料の証明書がないため、初回はmacOSに止められます。このリンクからダウンロードしたものなら、「システム設定」の「プライバシーとセキュリティ」で「このまま開く」を押してください。', warnLinux: 'AppImageは、開く前に実行を許可してください。DebianやUbuntuでは、.debのほうが簡単です。',
 };
 export const t = (k: Key): string => (settings.value.ui === 'ja' ? ja : en)[k];

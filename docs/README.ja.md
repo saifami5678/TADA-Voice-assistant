@@ -29,7 +29,7 @@
 |---|---|---|
 | [**Windows版をダウンロード**](https://github.com/saifami5678/TADA-Voice-assistant/releases/latest/download/Tada-Windows.exe) | [**Appleチップ版をダウンロード**](https://github.com/saifami5678/TADA-Voice-assistant/releases/latest/download/Tada-Mac-Apple-chip.dmg)<br>[Intelチップ版をダウンロード](https://github.com/saifami5678/TADA-Voice-assistant/releases/latest/download/Tada-Mac-Intel-chip.dmg) | [**AppImageをダウンロード**](https://github.com/saifami5678/TADA-Voice-assistant/releases/latest/download/Tada-Linux.AppImage)<br>[Debian、Ubuntu版をダウンロード](https://github.com/saifami5678/TADA-Voice-assistant/releases/latest/download/Tada-Linux.deb) |
 
-必要なものがすべて入っているので、それぞれ約1.2GBあります。Macのチップの種類は、アップルメニューの「このMacについて」で確認できます。
+必要なものがすべて入っているので、それぞれ約1GBあります。Macのチップの種類は、アップルメニューの「このMacについて」で確認できます。
 
 <details>
 <summary><b>WindowsやmacOSで警告が出たら</b></summary>

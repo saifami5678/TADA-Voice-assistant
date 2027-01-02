@@ -29,7 +29,7 @@ Say something, and Tada answers out loud. Ask it to work with you, and it opens 
 |---|---|---|
 | [**Download for Windows**](https://github.com/saifami5678/TADA-Voice-assistant/releases/latest/download/Tada-Windows.exe) | [**Download for a Mac with an Apple chip**](https://github.com/saifami5678/TADA-Voice-assistant/releases/latest/download/Tada-Mac-Apple-chip.dmg)<br>[Download for a Mac with an Intel chip](https://github.com/saifami5678/TADA-Voice-assistant/releases/latest/download/Tada-Mac-Intel-chip.dmg) | [**Download the AppImage**](https://github.com/saifami5678/TADA-Voice-assistant/releases/latest/download/Tada-Linux.AppImage)<br>[Download for Debian or Ubuntu](https://github.com/saifami5678/TADA-Voice-assistant/releases/latest/download/Tada-Linux.deb) |
 
-Each download is about 1.2 GB, because everything is inside. To see which chip a Mac has, open the Apple menu, then **About This Mac**.
+Each download is about 1 GB, because everything is inside. To see which chip a Mac has, open the Apple menu, then **About This Mac**.
 
 <details>
 <summary><b>Windows or macOS shows a warning. What now?</b></summary>
